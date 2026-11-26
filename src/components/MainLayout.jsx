@@ -1,0 +1,152 @@
+import {
+  PiBell,
+  PiBellFill,
+  PiChatCircle,
+  PiChatCircleFill,
+  PiFilmStrip,
+  PiFilmStripFill,
+  PiHouse,
+  PiHouseFill,
+  PiMagnifyingGlass,
+  PiMagnifyingGlassBold,
+} from 'react-icons/pi'
+import { useSelector } from 'react-redux'
+import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
+import Avatar from './Avatar'
+import Logo from './Logo'
+
+// menu items: every page has an outline icon and a filled icon for the active state
+const links = [
+  { to: '/', label: 'Bosh sahifa', icon: PiHouse, activeIcon: PiHouseFill },
+  { to: '/search', label: 'Qidiruv', icon: PiMagnifyingGlass, activeIcon: PiMagnifyingGlassBold },
+  { to: '/reels', label: 'Reels', icon: PiFilmStrip, activeIcon: PiFilmStripFill },
+  { to: '/chat', label: 'Chat', icon: PiChatCircle, activeIcon: PiChatCircleFill },
+  { to: '/notifications', label: 'Bildirishnomalar', icon: PiBell, activeIcon: PiBellFill },
+]
+
+// Side menu item (computers): icon only, name in a tooltip on hover,
+// active page = filled icon + green bar on the left edge.
+// NavLink gives us isActive: true when its page is open right now.
+function SideLink({ to, label, children }) {
+  return (
+    <NavLink
+      to={to}
+      end
+      aria-label={label}
+      className="tooltip tooltip-right relative flex w-full justify-center"
+      data-tip={label}
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <span className="absolute top-1/2 left-0 h-7 w-1 -translate-y-1/2 rounded-r-full bg-primary" />}
+          <span
+            className={`grid size-11 place-items-center rounded-field text-2xl transition-colors hover:bg-base-content/10 ${
+              isActive ? 'text-base-content' : 'text-base-content/60 hover:text-base-content'
+            }`}
+          >
+            {children(isActive)}
+          </span>
+        </>
+      )}
+    </NavLink>
+  )
+}
+
+// Bottom dock item (phones): active page = icon in a green circle
+function DockLink({ link }) {
+  return (
+    <NavLink
+      to={link.to}
+      end
+      aria-label={link.label}
+      className={({ isActive }) =>
+        `grid size-11 place-items-center rounded-full text-2xl transition-colors ${
+          isActive ? 'bg-primary text-primary-content' : 'hover:bg-neutral-content/10'
+        }`
+      }
+    >
+      {({ isActive }) => {
+        const Icon = isActive ? link.activeIcon : link.icon
+        return <Icon aria-hidden="true" />
+      }}
+    </NavLink>
+  )
+}
+
+// Frame of every page after login:
+// narrow side menu on computers, top bar + floating dock on phones.
+// Without a token the user is sent to /login.
+function MainLayout() {
+  const { user, token } = useSelector((state) => state.user)
+
+  if (!user || !token) {
+    return <Navigate to="/login" replace />
+  }
+
+  return (
+    <div className="min-h-[100dvh] bg-base-100">
+      {/* side menu: computers and tablets (md and up) */}
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-20 flex-col items-center border-r border-base-300 bg-base-100 py-5 md:flex">
+        <Link to="/" aria-label="Bosh sahifa">
+          <Logo iconOnly />
+        </Link>
+
+        <nav className="mt-10 flex w-full flex-col gap-2">
+          {links.map((link) => (
+            <SideLink key={link.to} to={link.to} label={link.label}>
+              {(isActive) => {
+                const Icon = isActive ? link.activeIcon : link.icon
+                return <Icon aria-hidden="true" />
+              }}
+            </SideLink>
+          ))}
+        </nav>
+
+        {/* profile at the bottom of the menu */}
+        <div className="mt-auto w-full">
+          <SideLink to="/profile" label="Profil">
+            {(isActive) => (
+              <span className={`rounded-full ring-2 ring-offset-2 ring-offset-base-100 ${isActive ? 'ring-primary' : 'ring-transparent'}`}>
+                <Avatar user={user} size="sm" />
+              </span>
+            )}
+          </SideLink>
+        </div>
+      </aside>
+
+      {/* top bar: phones only */}
+      <header className="sticky top-0 z-20 border-b border-base-300 bg-base-100/90 backdrop-blur md:hidden">
+        <div className="flex h-16 items-center justify-between px-4">
+          <Link to="/" aria-label="Bosh sahifa">
+            <Logo />
+          </Link>
+          <NavLink
+            to="/profile"
+            aria-label="Profil"
+            className={({ isActive }) =>
+              `rounded-full ring-2 ring-offset-2 ring-offset-base-100 ${isActive ? 'ring-primary' : 'ring-transparent'}`
+            }
+          >
+            <Avatar user={user} size="sm" />
+          </NavLink>
+        </div>
+      </header>
+
+      {/* md:pl-20: room for the side menu; pb-28: room for the bottom dock on phones */}
+      <div className="md:pl-20">
+        <main className="mx-auto max-w-5xl px-4 pt-6 pb-28 sm:px-6 md:pt-10 md:pb-12">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* bottom dock: phones only */}
+      <nav className="fixed inset-x-4 bottom-4 z-20 flex justify-between rounded-full bg-neutral p-1.5 text-neutral-content shadow-lg md:hidden">
+        {links.map((link) => (
+          <DockLink key={link.to} link={link} />
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+export default MainLayout

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { PiEye, PiEyeSlash } from 'react-icons/pi'
-import { useDispatch } from 'react-redux'
-import { Link, useNavigate } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import AuthLayout from '../components/AuthLayout'
+import { API_URL } from '../config'
 import FieldError from '../components/FieldError'
 import { setUser } from '../redux/userSlice'
 
-const API_URL = import.meta.env.VITE_API_URL
 
 function validate(form) {
   const errors = {}
@@ -25,6 +25,7 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
 
+  const token = useSelector((state) => state.user.token)
   const dispatch = useDispatch()
   const navigate = useNavigate()
 
@@ -54,7 +55,8 @@ function Login() {
         return toast.error(data.message)
       }
 
-      dispatch(setUser(data.user))
+      // save both the user and the token: the token is sent with protected requests
+      dispatch(setUser({ user: data.user, token: data.token }))
       toast.success(data.message)
       navigate('/')
     } catch (error) {
@@ -64,6 +66,9 @@ function Login() {
       setLoading(false)
     }
   }
+
+  // already logged in: go straight to the home page
+  if (token) return <Navigate to="/" replace />
 
   return (
     <AuthLayout title="Qaytganingizdan xursandmiz" subtitle="Akkauntingizga kiring.">
@@ -124,12 +129,16 @@ function Login() {
         </button>
       </form>
 
-      <p className="mt-8 text-base-content/70">
-        Akkauntingiz yo'qmi?{' '}
-        <Link to="/register" className="font-medium text-primary hover:underline">
+      {/* second way: a clear button to the other auth page */}
+      <div className="mt-8 flex items-center gap-4 border-t border-base-300 pt-6">
+        <p className="text-base-content/70">Akkauntingiz yo'qmi?</p>
+        <Link
+          to="/register"
+          className="btn btn-outline ml-auto transition-transform active:scale-[0.98]"
+        >
           Ro'yxatdan o'tish
         </Link>
-      </p>
+      </div>
     </AuthLayout>
   )
 }

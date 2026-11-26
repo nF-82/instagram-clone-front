@@ -6,33 +6,38 @@
 }
 
 /* Our own colors on top of the built-in daisyUI themes.
-   One accent color (primary) is used on every page. */
+   Cool grey neutrals + one accent (lime). Accent buttons use dark text.
+   Text links are not lime (low contrast on white), they get a lime underline instead. */
 @plugin "daisyui/theme" {
   name: "light";
   default: true;
-  --color-base-100: oklch(99% 0.003 20);
-  --color-base-200: oklch(96.5% 0.006 20);
-  --color-base-300: oklch(90% 0.008 20);
-  --color-base-content: oklch(22% 0.015 20);
-  --color-primary: oklch(55% 0.21 15);
-  --color-primary-content: oklch(98.5% 0.01 15);
+  --color-base-100: oklch(98.8% 0.002 250);
+  --color-base-200: oklch(96% 0.004 250);
+  --color-base-300: oklch(90% 0.006 250);
+  --color-base-content: oklch(21% 0.012 260);
+  --color-primary: oklch(87% 0.19 125);
+  --color-primary-content: oklch(23% 0.04 130);
+  --color-neutral: oklch(19% 0.008 260);
+  --color-neutral-content: oklch(96% 0.004 250);
   --color-error: oklch(52% 0.2 28);
   --radius-field: 0.75rem;
-  --radius-box: 1rem;
+  --radius-box: 1.25rem;
 }
 
 @plugin "daisyui/theme" {
   name: "dark";
   prefersdark: true;
-  --color-base-100: oklch(17% 0.008 20);
-  --color-base-200: oklch(21% 0.01 20);
-  --color-base-300: oklch(30% 0.012 20);
-  --color-base-content: oklch(94% 0.006 20);
-  --color-primary: oklch(60% 0.21 15);
-  --color-primary-content: oklch(98.5% 0.01 15);
+  --color-base-100: oklch(16% 0.008 260);
+  --color-base-200: oklch(20% 0.009 260);
+  --color-base-300: oklch(29% 0.01 260);
+  --color-base-content: oklch(95% 0.004 250);
+  --color-primary: oklch(87% 0.19 125);
+  --color-primary-content: oklch(23% 0.04 130);
+  --color-neutral: oklch(12% 0.006 260);
+  --color-neutral-content: oklch(96% 0.004 250);
   --color-error: oklch(72% 0.17 25);
   --radius-field: 0.75rem;
-  --radius-box: 1rem;
+  --radius-box: 1.25rem;
 }
 
 @theme {

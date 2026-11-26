@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { PiEye, PiEyeSlash } from 'react-icons/pi'
-import { useDispatch } from 'react-redux'
-import { Link, useNavigate } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import AuthLayout from '../components/AuthLayout'
+import { API_URL } from '../config'
 import FieldError from '../components/FieldError'
 import { setUser } from '../redux/userSlice'
 
-const API_URL = import.meta.env.VITE_API_URL
 
 // every text input of the form is described here and rendered with map()
 const fields = [
@@ -37,6 +37,7 @@ function Register() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
 
+  const token = useSelector((state) => state.user.token)
   const dispatch = useDispatch()
   const navigate = useNavigate()
 
@@ -69,7 +70,8 @@ function Register() {
         return toast.error(data.message)
       }
 
-      dispatch(setUser(data.user))
+      // save both the user and the token: the token is sent with protected requests
+      dispatch(setUser({ user: data.user, token: data.token }))
       toast.success(data.message)
       navigate('/')
     } catch (error) {
@@ -79,6 +81,9 @@ function Register() {
       setLoading(false)
     }
   }
+
+  // already logged in: go straight to the home page
+  if (token) return <Navigate to="/" replace />
 
   return (
     <AuthLayout title="Akkaunt yarating" subtitle="Bir daqiqada ro'yxatdan o'ting.">
@@ -141,12 +146,16 @@ function Register() {
         </button>
       </form>
 
-      <p className="mt-8 text-base-content/70">
-        Akkauntingiz bormi?{' '}
-        <Link to="/login" className="font-medium text-primary hover:underline">
+      {/* second way: a clear button to the other auth page */}
+      <div className="mt-8 flex items-center gap-4 border-t border-base-300 pt-6">
+        <p className="text-base-content/70">Akkauntingiz bormi?</p>
+        <Link
+          to="/login"
+          className="btn btn-outline ml-auto transition-transform active:scale-[0.98]"
+        >
           Kirish
         </Link>
-      </p>
+      </div>
     </AuthLayout>
   )
 }
