@@ -9,11 +9,11 @@ Backend kodi `instagram-clone-backend` repo'sida, front kodi shu repo'da yozilad
 
 | O'quvchi | Sahifa | Front fayli | Backend |
 |---|---|---|---|
-| Abdujamil | Home (lenta + story) | `src/pages/Home.jsx` | `storyModel`, `storyController`, `storyRoutes` + lenta va like |
+| Abdujamil | Home (lenta + story) + publikatsiya yaratish | `src/pages/Home.jsx`, `src/components/CreateModal.jsx` | `postModel`, `postController`, `postRoutes`, `storyModel`, `storyController`, `storyRoutes` + reel yaratish |
 | Javlon | Chat + Notifications | `src/pages/Chat.jsx`, `src/pages/Notifications.jsx` | `messageModel`, `notificationModel` va ularning controller/route'lari |
-| Mirolim | Reels | `src/pages/Reels.jsx` | `reelModel`, `reelController`, `reelRoutes` |
+| Mirolim | Reels | `src/pages/Reels.jsx` | `reelModel`, `reelController`, `reelRoutes` (yaratishdan tashqari) |
 | Umarali | Search | `src/pages/Search.jsx` | `userController` ga `searchUsers` |
-| Siddiq | Profile | `src/pages/Profile.jsx` | `postModel`, `postController`, `postRoutes` + follow |
+| Siddiq | Profile | `src/pages/Profile.jsx` | follow, profil ma'lumoti, userning post va reellari |
 
 ## Hammaga umumiy talablar
 
@@ -30,32 +30,41 @@ Backend kodi `instagram-clone-backend` repo'sida, front kodi shu repo'da yozilad
 
 ### Siddiq: Profile
 
-Post modeli sizda. Abdujamil lentasi shu modelga tayanadi, shuning uchun `postModel` ni birinchi bo'lib tayyorlab, PR qiling.
+Postni Abdujamil yaratadi (uning `postModel` i), reelni ham u yaratadi (Mirolimning `reelModel` i). Siz ularni profilda ko'rsatasiz. Branch'ingizdagi `postModel` ni Abdujamilga bering, u shundan davom ettiradi.
 
 Backend:
-- `postModel`: `user` (ref), `image` (URL), `caption`, `likes` (userlar id massivi), timestamps.
-- `POST /posts`: yangi post (`image` majburiy, bo'lmasa `400`).
 - `GET /posts/user/:userId`: shu userning postlari, yangisi birinchi.
-- `DELETE /posts/:id`: faqat o'z postini o'chira oladi, boshqasiniki bo'lsa `403`.
+- `GET /reels/user/:userId`: shu userning reellari, yangisi birinchi.
 - Follow: `userModel` ga `followers` va `following` (userlar id massivi) qo'shing. `POST /users/:id/follow` bosilganda kuzatadi, qayta bosilganda kuzatishni bekor qiladi. O'zini kuzatib bo'lmaydi (`400`).
 - `GET /users/profile/:username`: user + postlar soni + kuzatuvchilar soni + kuzatilayotganlar soni.
 
 Front:
 - `/profile` (o'zim) va `/profile/:username` (boshqa user). Route'ni `App.jsx` ga qo'shing.
 - Soni (post, kuzatuvchi, kuzatilmoqda) API'dan, postlar 3 ustunli to'r.
-- O'z profilida "Post joylash" oynasi (rasm URL + caption), boshqa user profilida "Kuzatish"/"Kuzatilmoqda" tugmasi.
+- Ikki tab: "Postlar" va "Reels".
+- Boshqa user profilida "Kuzatish"/"Kuzatilmoqda" tugmasi.
 
-### Abdujamil: Home
+### Abdujamil: Home + publikatsiya yaratish
+
+Publikatsiya yaratish sizda: user rasm (post) ham, video (reel) ham joylay oladi. `postModel` sizniki (Siddiq branch'idagi modeldan boshlasangiz bo'ladi), `reelModel` Mirolimniki: reel yaratishda uning modelini ishlatasiz, nusxalamaysiz.
 
 Backend:
+- `postModel`: `user` (ref), `image` (URL), `caption`, `likes` (userlar id massivi), timestamps. Uni birinchi bo'lib tayyorlab PR qiling, Siddiqqa kerak.
+- `POST /posts`: yangi post (`image` majburiy, bo'lmasa `400`).
+- `DELETE /posts/:id`: faqat o'z postini o'chira oladi, boshqasiniki bo'lsa `403`.
+- `POST /reels`: yangi reel (`video` majburiy, bo'lmasa `400`), Mirolimning `reelModel` i bilan. Route'ni Mirolimning `reelRoutes.js` iga qo'shasiz, controller funksiyasi `createReel` sizniki.
 - Story: modelingiz bor (`Abdujamil` branch'i). `POST /stories` (rasm URL), `GET /stories`: oxirgi 24 soatdagi storylar, user bo'yicha guruhlab.
-- `GET /posts/feed`: barcha postlar, yangisi birinchi, user ma'lumoti bilan. Siddiqning `postModel` idan foydalaning, uni nusxalamang.
+- `GET /posts/feed`: barcha postlar, yangisi birinchi, user ma'lumoti bilan.
 - `POST /posts/:id/like`: like bosiladi, qayta bosilsa olib tashlanadi. Javobda yangi `likes` soni.
 
 Front:
 - Tepada story qatori (aylana avatarlar), bosilganda story to'liq ekranda ochiladi.
 - Pastda lenta: post kartasi (user, rasm, caption, like soni, like tugmasi).
 - O'ng tomondagi "Odamlar" ro'yxati qolsin.
+- Publikatsiya yaratish: chap menyuga (`MainLayout.jsx`) "Yaratish" tugmasi, bosilganda `CreateModal` ochiladi. Ichida tanlov: "Post" yoki "Reel".
+  - Post: rasm URL + caption, joylashdan oldin rasmning ko'rinishi (preview).
+  - Reel: video URL + caption, joylashdan oldin video ko'rinishi.
+  - Joylangandan keyin oyna yopiladi, toast chiqadi, post bo'lsa lenta yangilanadi.
 
 ### Javlon: Chat + Notifications
 
@@ -76,12 +85,13 @@ Front:
 
 Backend:
 - `reelModel`: `user` (ref), `video` (mp4 URL), `caption`, `likes`, timestamps.
-- `POST /reels` (`video` majburiy), `GET /reels` (yangisi birinchi), `POST /reels/:id/like` (bosish/qaytarish), `DELETE /reels/:id` (faqat o'zinikini, boshqasiniki `403`).
+- Reelni Abdujamil yaratadi (`POST /reels`), lekin `reelModel` va `reelRoutes.js` sizniki: modelni birinchi bo'lib tayyorlab PR qiling, Abdujamilga kerak.
+- `GET /reels` (yangisi birinchi), `POST /reels/:id/like` (bosish/qaytarish), `DELETE /reels/:id` (faqat o'zinikini, boshqasiniki `403`).
 
 Front:
 - Videolar vertikal, bittadan to'liq ekranda, pastga aylantirib keyingisiga o'tiladi.
 - Ekranda ko'rinib turgan video o'zi ijro bo'ladi, qolganlari to'xtaydi (`IntersectionObserver`).
-- O'ng tomonda like tugmasi va soni, pastda user va caption. "Reel joylash" oynasi (video URL + caption).
+- O'ng tomonda like tugmasi va soni, pastda user va caption.
 
 ### Umarali: Search
 
@@ -97,7 +107,8 @@ Front:
 
 ## Bir-biringizga bog'liq joylar
 
-- Siddiqning `postModel` i Abdujamilga kerak: Siddiq uni birinchi qilib PR qiladi.
+- Abdujamilning `postModel` i Siddiqqa, Mirolimning `reelModel` i Abdujamil va Siddiqqa kerak: ikkalasi modelni birinchi bo'lib PR qiladi.
+- Abdujamilning "Yaratish" oynasida joylangan post va reel Home, Reels va Profile sahifalarida ko'rinadi.
 - Javlonning `createNotification` funksiyasini like (Abdujamil, Mirolim) va follow (Siddiq) bosilganda chaqirasiz. Javlonniki main'ga qo'shilgandan keyin ulaysiz.
 - Umaralining qidiruvi Siddiqning `/profile/:username` sahifasiga olib boradi.
 
