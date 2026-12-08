@@ -10,10 +10,12 @@ import {
   PiMagnifyingGlass,
   PiMagnifyingGlassBold,
 } from 'react-icons/pi'
+import { useCallback } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import Avatar from './Avatar'
 import Logo from './Logo'
+import useChatSocket from '../hooks/useChatSocket'
 
 // menu items: every page has an outline icon and a filled icon for the active state
 const links = [
@@ -23,6 +25,22 @@ const links = [
   { to: '/chat', label: 'Chat', icon: PiChatCircle, activeIcon: PiChatCircleFill },
   { to: '/notifications', label: 'Bildirishnomalar', icon: PiBell, activeIcon: PiBellFill },
 ]
+
+function playNotificationSound() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext
+    const context = new AudioContext()
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    oscillator.frequency.value = 660
+    gain.gain.setValueAtTime(0.0001, context.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.08, context.currentTime + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.18)
+    oscillator.connect(gain).connect(context.destination)
+    oscillator.start()
+    oscillator.stop(context.currentTime + 0.18)
+  } catch { /* Audio is optional and may be blocked by the browser. */ }
+}
 
 // Side menu item (computers): icon only, name in a tooltip on hover,
 // active page = filled icon + green bar on the left edge.
@@ -78,6 +96,12 @@ function DockLink({ link }) {
 // Without a token the user is sent to /login.
 function MainLayout() {
   const { user, token } = useSelector((state) => state.user)
+  const onSocketEvent = useCallback((event, payload) => {
+    if (event === 'notification' || (event === 'message' && String(payload?.from) !== String(user?._id))) playNotificationSound()
+  }, [user?._id])
+
+  // Keep presence active while the user is signed in, not only on /chat.
+  useChatSocket(token, onSocketEvent)
 
   if (!user || !token) {
     return <Navigate to="/login" replace />
@@ -120,13 +144,7 @@ function MainLayout() {
           <Link to="/" aria-label="Bosh sahifa">
             <Logo />
           </Link>
-          <NavLink
-            to="/profile"
-            aria-label="Profil"
-            className={({ isActive }) =>
-              `rounded-full ring-2 ring-offset-2 ring-offset-base-100 ${isActive ? 'ring-primary' : 'ring-transparent'}`
-            }
-          >
+          <NavLink to="/profile" aria-label="Profil" className={({ isActive }) => `rounded-full ring-2 ring-offset-2 ring-offset-base-100 ${isActive ? 'ring-primary' : 'ring-transparent'}`}>
             <Avatar user={user} size="sm" />
           </NavLink>
         </div>
@@ -134,7 +152,7 @@ function MainLayout() {
 
       {/* md:pl-20: room for the side menu; pb-28: room for the bottom dock on phones */}
       <div className="md:pl-20">
-        <main className="mx-auto max-w-5xl px-4 pt-6 pb-28 sm:px-6 md:pt-10 md:pb-12">
+        <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 md:pt-10 md:pb-12">
           <Outlet />
         </main>
       </div>
