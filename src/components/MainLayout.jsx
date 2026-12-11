@@ -11,8 +11,10 @@ import {
   PiMagnifyingGlassBold,
 } from 'react-icons/pi'
 import { useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { API_URL } from '../config'
 import Avatar from './Avatar'
 import Logo from './Logo'
 import useChatSocket from '../hooks/useChatSocket'
@@ -26,19 +28,32 @@ const links = [
   { to: '/notifications', label: 'Bildirishnomalar', icon: PiBell, activeIcon: PiBellFill },
 ]
 
+let lastSoundAt = 0
+
 function playNotificationSound() {
+  const nowMs = Date.now()
+  if (nowMs - lastSoundAt < 500) return
+  lastSoundAt = nowMs
   try {
     const AudioContext = window.AudioContext || window.webkitAudioContext
     const context = new AudioContext()
-    const oscillator = context.createOscillator()
-    const gain = context.createGain()
-    oscillator.frequency.value = 660
-    gain.gain.setValueAtTime(0.0001, context.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.08, context.currentTime + 0.01)
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.18)
-    oscillator.connect(gain).connect(context.destination)
-    oscillator.start()
-    oscillator.stop(context.currentTime + 0.18)
+    const now = context.currentTime
+    const notes = [
+      { freq: 659.25, start: 0, duration: 0.11 },
+      { freq: 987.77, start: 0.07, duration: 0.18 },
+    ]
+    for (const { freq, start, duration } of notes) {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(freq, now + start)
+      gain.gain.setValueAtTime(0.0001, now + start)
+      gain.gain.exponentialRampToValueAtTime(0.09, now + start + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + duration)
+      oscillator.connect(gain).connect(context.destination)
+      oscillator.start(now + start)
+      oscillator.stop(now + start + duration)
+    }
   } catch { /* Audio is optional and may be blocked by the browser. */ }
 }
 
@@ -96,9 +111,35 @@ function DockLink({ link }) {
 // Without a token the user is sent to /login.
 function MainLayout() {
   const { user, token } = useSelector((state) => state.user)
+  const location = useLocation()
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
+
+  useEffect(() => {
+    if (!token) return
+    if (location.pathname === '/notifications') {
+      setUnreadNotifications(0)
+      return
+    }
+    fetch(`${API_URL}/notifications`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data?.notifications) {
+          setUnreadNotifications(data.notifications.filter(n => !n.read).length)
+        }
+      })
+      .catch(() => {})
+  }, [token, location.pathname])
+
   const onSocketEvent = useCallback((event, payload) => {
-    if (event === 'notification' || (event === 'message' && String(payload?.from) !== String(user?._id))) playNotificationSound()
-  }, [user?._id])
+    if (event === 'notification') {
+      playNotificationSound()
+      if (location.pathname !== '/notifications') {
+        setUnreadNotifications(prev => prev + 1)
+      }
+      return
+    }
+    if (event === 'message' && String(payload?.from) !== String(user?._id)) playNotificationSound()
+  }, [user?._id, location.pathname])
 
   // Keep presence active while the user is signed in, not only on /chat.
   useChatSocket(token, onSocketEvent)
@@ -120,7 +161,16 @@ function MainLayout() {
             <SideLink key={link.to} to={link.to} label={link.label}>
               {(isActive) => {
                 const Icon = isActive ? link.activeIcon : link.icon
-                return <Icon aria-hidden="true" />
+                return (
+                  <span className="relative inline-flex">
+                    <Icon aria-hidden="true" />
+                    {link.to === '/notifications' && unreadNotifications > 0 && (
+                      <span className="badge badge-primary badge-xs absolute -top-1 -right-2 px-1 text-[10px]">
+                        {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                      </span>
+                    )}
+                  </span>
+                )
               }}
             </SideLink>
           ))}

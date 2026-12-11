@@ -1,15 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { API_URL } from '../config'
 import useChatSocket from '../hooks/useChatSocket'
 import { logout } from '../redux/userSlice'
 
-const labels = { like: 'postingizni yoqtirdi', follow: 'sizni kuzatdi', message: 'sizga xabar yubordi' }
+const labels = {
+  like: 'postingizni yoqtirdi',
+  follow: 'sizga obuna bo‘ldi',
+  message: 'sizga xabar yubordi',
+  comment: 'postingizga izoh qoldirdi',
+}
+const filterTabs = [
+  { key: 'all', label: 'Barchasi' },
+  { key: 'follow', label: 'Obuna' },
+  { key: 'like', label: 'Like' },
+  { key: 'comment', label: 'Izoh' },
+  { key: 'message', label: 'Xabar' },
+]
+
 function Notifications() {
   const { token } = useSelector(state => state.user)
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const [items, setItems] = useState([])
+  const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const busy = useRef(false)
@@ -44,6 +60,44 @@ function Notifications() {
     if (event === 'connect' || event === 'notification') refresh()
   }, [refresh])
   useChatSocket(token, onEvent)
-  return <section><h1 className="mb-6 text-2xl font-semibold">Bildirishnomalar</h1>{error && <div role="alert" className="alert alert-error mb-4"><span>{error}</span><button className="btn btn-sm" onClick={refresh}>Qayta urinish</button></div>}{loading ? <div className="skeleton h-16 w-full" /> : items.length === 0 ? <p className="text-base-content/60">Hozircha bildirishnomalar yo'q.</p> : <ul className="space-y-2">{items.map(item => <li key={item._id} className={`flex items-center gap-3 rounded-box p-4 ${item.read ? 'bg-base-100' : 'bg-primary/10'}`}>{item.from && <Avatar user={item.from} size="sm" />}<p><span className="font-semibold">@{item.from?.username || "o'chirilgan foydalanuvchi"}</span> {labels[item.type]}</p></li>)}</ul>}</section>
+  const filteredItems = useMemo(() => filter === 'all' ? items : items.filter(item => item.type === filter), [items, filter])
+
+  function handleOpen(item) {
+    if (item.type === 'message') {
+      navigate('/chat')
+      return
+    }
+    if (item.from?.username) {
+      navigate(`/profile/${item.from.username}`, { state: { user: item.from } })
+    }
+  }
+
+  return (
+    <section>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Bildirishnomalar</h1>
+        <div role="tablist" className="tabs tabs-box tabs-sm">
+          {filterTabs.map(tab => (
+            <button key={tab.key} type="button" role="tab" className={`tab ${filter === tab.key ? 'tab-active' : ''}`} onClick={() => setFilter(tab.key)}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <div role="alert" className="alert alert-error mb-4"><span>{error}</span><button className="btn btn-sm" onClick={refresh}>Qayta urinish</button></div>}
+      {loading ? <div className="skeleton h-16 w-full" /> : filteredItems.length === 0 ? <p className="text-base-content/60">Hozircha bildirishnomalar yo'q.</p> : (
+        <ul className="space-y-2">
+          {filteredItems.map(item => (
+            <li key={item._id}>
+              <button type="button" onClick={() => handleOpen(item)} className={`flex w-full items-center gap-3 rounded-box p-4 text-left transition-colors hover:bg-base-200 ${item.read ? 'bg-base-100' : 'bg-primary/10'}`}>
+                {item.from && <Avatar user={item.from} size="sm" />}
+                <p><span className="font-semibold">@{item.from?.username || "o'chirilgan foydalanuvchi"}</span> {labels[item.type] || 'yangi bildirishnoma'}</p>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
 }
 export default Notifications

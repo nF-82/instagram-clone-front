@@ -66,20 +66,21 @@ Front:
   - Reel: video URL + caption, joylashdan oldin video ko'rinishi.
   - Joylangandan keyin oyna yopiladi, toast chiqadi, post bo'lsa lenta yangilanadi.
 
-### Javlon: Chat + Notifications
+### Javlon: Chat + Notifications ✅ Bajarildi
 
-Backend:
-- `messageModel`: `from`, `to` (ref), `text`, `read` (boolean), timestamps.
+Backend (✅):
+- `messageModel`: `from`, `to` (ref), `text`, `kind` (`text`, `gif`, `image`, `video`, `audio`), `mediaUrl`, `replyTo`, `reactions`, `read` (boolean), timestamps.
 - `GET /messages`: men yozishgan userlar ro'yxati va har biri bilan oxirgi xabar.
 - `GET /messages/:userId`: shu user bilan butun yozishma, eskisi birinchi.
 - `POST /messages/:userId`: xabar yuborish (`text` bo'sh bo'lsa `400`).
-- `notificationModel`: `user` (kimga), `from` (kimdan), `type` (`like`, `follow`, `message`), `read`, timestamps.
-- `createNotification(user, from, type)` yordamchi funksiyasi: boshqalar ham chaqira oladigan qilib alohida faylda eksport qiling. Xabar yuborilganda o'zingiz chaqiring.
+- `POST /messages/message/:messageId/react`, `POST /messages/block/:userId`, `DELETE /messages/conversation/:userId`.
+- `notificationModel`: `user` (kimga), `from` (kimdan), `type` (`like`, `follow`, `message`, `comment`), `read`, timestamps.
+- `createNotification(user, from, type)` yordamchi funksiyasi: boshqalar ham chaqira oladigan qilib alohida faylda eksport qilindi. Xabar yuborilganda chaqiriladi.
 - `GET /notifications` (yangisi birinchi), `PATCH /notifications/read`: hammasini o'qilgan qilish.
 
-Front:
-- Chat: chapda suhbatlar ro'yxati, o'ngda tanlangan yozishma va xabar yozish maydoni. Xabarlarni yangilash uchun har 3 soniyada qayta so'rov (polling) yetarli.
-- Notifications: ro'yxat ("@ali sizni kuzatdi", "@vali postingizni yoqtirdi"), o'qilmaganlar ajralib turadi, sahifa ochilganda hammasi o'qilgan bo'ladi.
+Front (✅):
+- Chat: chapda suhbatlar ro'yxati (faqat yozishilgan userlar, pin/mute/block/delete, qoralama), o'ngda tanlangan yozishma, rasm/video kattalashtirish va yuklab olish, ovozli xabar, reply, tezkor emoji reaksiya, forward, media galereyasi va WebSocket real-time yangilanish.
+- Notifications: ro'yxat, filtr tablari, bosilganda profil/chatga o'tish, sidebar unread badge, o'qilmaganlar ajralib turadi va sahifa ochilganda hammasi o'qilgan bo'ladi.
 
 ### Mirolim: Reels
 
