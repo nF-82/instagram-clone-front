@@ -128,7 +128,7 @@ Push qilingan ishlar ikkala repo'da `main` ga qo'shildi va birga ishga tushirib 
 
 ### Abdujamil
 
-- [ ] "Yaratish" oynasiga (`CreateModal.jsx`) **Reel** tanlovini qo'shing: video havolasi yoki mp4 fayl + caption, joylashdan oldin video ko'rinishi. Backend tayyor: Mirolimning `POST /reels` (`video` havola yoki `multipart/form-data` dagi `video` fayli). Endpoint'ni qayta yozmang, shunisidan foydalaning.
+- [ ] "Yaratish" oynasiga (`CreateModal.jsx`) **Reel** tanlovini qo'shing: mp4 video havolasi (URL) + caption, joylashdan oldin video ko'rinishi. Fayl yuklash yo'q. Backend: Mirolimning `POST /reels` (JSON: `{ video, caption }`). Endpoint'ni qayta yozmang, shunisidan foydalaning.
 - [ ] Javlonning `createNotification` funksiyasi endi `main` da (`src/utils/createNotification.js`). Postga like bosilganda (`toggleLike`, faqat like qo'yilganda, olib tashlanganda emas) va izoh yozilganda uni chaqiring: `createNotification(post.user, req.user.id, "like", post._id)` / `"comment"`. O'z postiga bosganda bildirishnoma yaratilmasin.
 - [ ] Git: commit nomi `ASD` bo'lmasin, branch nomi `<ism>-<sahifa>` (`abdujamil-home`).
 
@@ -147,6 +147,11 @@ Qiladigan ishlar:
 
 ### Mirolim
 
+- [ ] **Asosiy xato: video papkaga emas, MongoDB ga yozilishi kerak.** Hozir mp4 fayl `multer` bilan backend'dagi `uploads/` papkasiga tushyapti, bazaga faqat `/uploads/<uuid>.mp4` yo'li yoziladi. Hamma bitta Atlas bazasida ishlaydi, `uploads/` esa har kimning o'z kompyuterida (va `.gitignore` da): siz yuklagan reel boshqalarda ochilmaydi. Umumiy talablarning 5-bandi bo'yicha video **URL matn** sifatida bazada saqlanadi, fayl yuklash yo'q. Qiladigan ishlar:
+  - `POST /reels` faqat JSON qabul qilsin: `{ video, caption }`, `video` http(s) mp4 havola, bo'lmasa `400`.
+  - `multer` ni, `src/middleware/reelUploadMiddleware.js` ni, `index.js` dagi `/uploads` va `/demo-reels` static qatorlarini, `deleteReel` dagi faylni o'chirish qismini olib tashlang.
+  - `public/demo-reels/*.mp4`, `src/utils/seedLocalDemoReels.js`, `scripts/seedTestReels.js` kerak emas: sinov uchun internetdagi mp4 havolalardan foydalaning.
+  - Front'dagi `Reels.jsx` da fayl yuklash va `${API_URL}${video}` qismi ham shunga moslansin: video to'g'ridan-to'g'ri havoladan ochiladi.
 - [ ] Ikkala repo'da ham `main` ga to'g'ridan-to'g'ri `asd` nomli commit bilan push qilgansiz. Bundan keyin faqat o'z branch'ingizda (`mirolim-reels`) ishlang, Pull Request oching. Commit nomi nima qilinganini aytsin.
 - [ ] `.env.example` dagi `MONGO_URI` ni lokal bazaga o'zgartirgansiz, u Atlas ko'rinishiga qaytarildi. Hamma bitta `nf82-instagram` bazasida ishlaydi.
 - [ ] Reelga like bosilganda (faqat like qo'yilganda) Javlonning `createNotification(reel.user, req.user.id, "like", reel._id)` ini chaqiring.
