@@ -54,6 +54,7 @@ function playNotificationSound() {
       oscillator.start(now + start)
       oscillator.stop(now + start + duration)
     }
+    setTimeout(() => context.close().catch(() => {}), 500)
   } catch { /* Audio is optional and may be blocked by the browser. */ }
 }
 
@@ -111,6 +112,7 @@ function DockLink({ link }) {
 // Without a token the user is sent to /login.
 function MainLayout() {
   const { user, token } = useSelector((state) => state.user)
+  const userId = user?._id
   const location = useLocation()
   const [unreadNotifications, setUnreadNotifications] = useState(0)
 
@@ -131,15 +133,21 @@ function MainLayout() {
   }, [token, location.pathname])
 
   const onSocketEvent = useCallback((event, payload) => {
+    let muted = false
+    try {
+      const ids = JSON.parse(localStorage.getItem(`chat_muted_${userId}`) || '[]')
+      const from = payload?.from?._id || payload?.from
+      muted = ids.includes(String(from))
+    } catch { /* Muting is optional when local storage is unavailable. */ }
     if (event === 'notification') {
-      playNotificationSound()
+      if (!muted && payload?.type !== 'message') playNotificationSound()
       if (location.pathname !== '/notifications') {
         setUnreadNotifications(prev => prev + 1)
       }
       return
     }
-    if (event === 'message' && String(payload?.from) !== String(user?._id)) playNotificationSound()
-  }, [user?._id, location.pathname])
+    if (event === 'message' && String(payload?.from) !== String(userId) && !muted) playNotificationSound()
+  }, [userId, location.pathname])
 
   // Keep presence active while the user is signed in, not only on /chat.
   useChatSocket(token, onSocketEvent)

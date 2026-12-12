@@ -20,7 +20,7 @@ export default function useChatSocket(token, onRefresh, onTyping) {
     socket.on('message:new', message => callback.current?.('message', message))
     socket.on('message:updated', message => callback.current?.('message:updated', message))
     socket.on('messages:read', payload => callback.current?.('messages:read', payload))
-    socket.on('notification:new', () => callback.current?.('notification'))
+    socket.on('notification:new', notification => callback.current?.('notification', notification))
     socket.on('typing', event => typingCallback.current?.(event))
     socket.on('presence:state', entries => {
       const users = Array.isArray(entries) ? entries : []

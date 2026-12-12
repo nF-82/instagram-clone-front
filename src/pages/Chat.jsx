@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PiArrowBendUpLeft, PiArrowLeft, PiBellSlash, PiCheck, PiCheckCircle, PiChecks, PiDownloadSimple, PiImage, PiImages, PiMagnifyingGlass, PiMicrophone, PiPaperPlaneTilt, PiPencil, PiProhibit, PiPushPin, PiShareFat, PiSmiley, PiStop, PiTrash, PiX } from 'react-icons/pi'
+import { PiArrowBendUpLeft, PiArrowLeft, PiBellSlash, PiCheck, PiCheckCircle, PiChecks, PiDotsThreeVertical, PiDownloadSimple, PiImage, PiImages, PiMagnifyingGlass, PiPaperPlaneTilt, PiPencil, PiPlus, PiProhibit, PiPushPin, PiShareFat, PiSmiley, PiTrash, PiX } from 'react-icons/pi'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { API_URL } from '../config'
 import useChatSocket from '../hooks/useChatSocket'
 import { logout } from '../redux/userSlice'
 
 const quickReactions = ['❤️', '👍', '😂', '😮', '😢', '🔥']
+const chatStorageKey = (name, userId) => `chat_${name}_${userId}`
 
 function formatLastSeen(value) {
   if (!value) return 'Offline'
@@ -39,9 +40,9 @@ function DaisyMessageItem({ message, isMine, currentUserId, onEdit, onDelete, on
   const content = message.deleted
     ? 'Xabar o‘chirildi'
     : (message.kind === 'gif' || message.kind === 'image') && message.mediaUrl
-      ? <img src={message.mediaUrl} alt={message.kind === 'gif' ? 'Yuborilgan GIF' : 'Yuborilgan rasm'} className="max-h-72 max-w-full cursor-pointer rounded-lg object-contain transition-opacity hover:opacity-90" loading="lazy" onClick={() => onPreview({ kind: 'image', url: message.mediaUrl })} />
+      ? <button type="button" aria-label={message.kind === 'gif' ? 'GIFni kattalashtirish' : 'Rasmni kattalashtirish'} onClick={() => onPreview({ kind: 'image', url: message.mediaUrl })} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><img src={message.mediaUrl} alt={message.kind === 'gif' ? 'Yuborilgan GIF' : 'Yuborilgan rasm'} width="280" height="280" className="max-h-72 max-w-full rounded-lg object-contain transition-opacity hover:opacity-90" loading="lazy" /></button>
       : message.kind === 'video' && message.mediaUrl
-        ? <video src={message.mediaUrl} controls className="max-h-72 max-w-full cursor-pointer rounded-lg" onClick={event => { event.preventDefault(); onPreview({ kind: 'video', url: message.mediaUrl }) }} />
+        ? <video src={message.mediaUrl} controls preload="metadata" className="max-h-72 max-w-full rounded-lg" />
         : message.kind === 'audio' && message.mediaUrl
           ? <audio src={message.mediaUrl} controls preload="metadata" className="h-10 max-w-[240px] sm:max-w-[280px]" />
           : <>{message.text}{message.edited && <span className="ml-2 text-xs opacity-60">(tahrirlangan)</span>}</>
@@ -59,7 +60,7 @@ function DaisyMessageItem({ message, isMine, currentUserId, onEdit, onDelete, on
   }, [])
 
   return (
-    <div className={`group chat ${isMine ? 'chat-end' : 'chat-start'}`}>
+    <div data-message-id={message._id} className={`group chat ${isMine ? 'chat-end' : 'chat-start'}`}>
       <div className="chat-header px-1 text-xs leading-none text-base-content/50 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><time dateTime={message.createdAt}>{message.createdAt ? new Intl.DateTimeFormat('uz-UZ', { hour: '2-digit', minute: '2-digit' }).format(new Date(message.createdAt)) : ''}</time></div>
       <div className={`chat-bubble relative max-w-[90%] px-4 py-2 whitespace-pre-wrap break-words text-base sm:max-w-[75%] ${message.deleted ? 'italic opacity-70' : isMine ? 'chat-bubble-primary' : 'chat-bubble-neutral'}`}>
         {message.replyTo && !message.deleted && (
@@ -84,7 +85,7 @@ function DaisyMessageItem({ message, isMine, currentUserId, onEdit, onDelete, on
         {!message.deleted && (
           <>
             <button type="button" className="btn btn-ghost btn-xs btn-circle pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100" aria-label="Javob berish" title="Javob berish" onClick={() => onReply(message)}><PiArrowBendUpLeft aria-hidden="true" /></button>
-            <button type="button" className="btn btn-ghost btn-xs btn-circle pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100" aria-label="Yo‘naltirish" title="Yo‘naltirish" onClick={() => onForward(message)}><PiShareFat aria-hidden="true" /></button>
+            {message.kind !== 'audio' && <button type="button" className="btn btn-ghost btn-xs btn-circle pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100" aria-label="Yo‘naltirish" title="Yo‘naltirish" onClick={() => onForward(message)}><PiShareFat aria-hidden="true" /></button>}
             <button type="button" className="btn btn-ghost btn-xs btn-circle pointer-events-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100" aria-label="Reaksiya" title="Reaksiya" onClick={() => setReactOpen(prev => !prev)}><PiSmiley aria-hidden="true" /></button>
             {reactOpen && (
               <div className={`absolute bottom-6 z-20 flex gap-1 rounded-full border border-base-300 bg-base-100 px-2 py-1 shadow-lg ${isMine ? 'right-0' : 'left-0'}`}>
@@ -101,9 +102,29 @@ function DaisyMessageItem({ message, isMine, currentUserId, onEdit, onDelete, on
   )
 }
 
+function ConversationRow({ person, active, blocked, pinned, muted, online, lastMessage, onSelect, onMenu }) {
+  return (
+    <li onContextMenu={event => { event.preventDefault(); event.stopPropagation(); onMenu(event, person) }}>
+      <div className={`flex min-h-16 min-w-0 items-center gap-2 rounded-box p-2 hover:bg-base-200 ${active ? 'bg-base-200' : ''} ${blocked ? 'bg-error/10' : ''}`}>
+        <Link to={`/profile/${person.username}`} state={{ user: person }} aria-label={`${person.fullName} profilini ochish`} className="relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <Avatar user={person} size="sm" />
+          <span className={`absolute right-0 bottom-0 size-3 rounded-full border-2 border-base-100 ${online ? 'bg-success' : 'bg-base-300'}`} aria-hidden="true" />
+        </Link>
+        <button type="button" onClick={() => onSelect(person)} className="min-w-0 flex-1 rounded-box text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span className="flex items-center gap-1 truncate font-medium">{person.fullName}{blocked && <span className="badge badge-error badge-xs gap-0.5"><PiProhibit aria-hidden="true" />Bloklangan</span>}{pinned && <PiPushPin className="shrink-0 text-xs text-primary" aria-label="Qadalgan" />}{muted && <PiBellSlash className="shrink-0 text-xs text-base-content/50" aria-label="Ovozsiz" />}</span>
+          <span className="block truncate text-sm text-base-content/60">{formatPreview(lastMessage, person.username)}</span>
+        </button>
+        <button type="button" aria-label={`${person.fullName} suhbat amallari`} title="Suhbat amallari" onClick={event => { event.stopPropagation(); onMenu(event, person) }} className="btn btn-ghost btn-sm btn-circle shrink-0 focus-visible:ring-2 focus-visible:ring-primary"><PiDotsThreeVertical aria-hidden="true" /></button>
+      </div>
+    </li>
+  )
+}
+
 function Chat() {
   const { user, token } = useSelector(state => state.user)
   const dispatch = useDispatch()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedUserId = searchParams.get('user')
   const [_users, setUsers] = useState([])
   const [conversations, setConversations] = useState([])
   const [selected, setSelected] = useState(null)
@@ -115,21 +136,21 @@ function Chat() {
   const [editingId, setEditingId] = useState(null)
   const [editText, setEditText] = useState('')
   const [deleteTargetId, setDeleteTargetId] = useState(null)
+  const [deleteConversationTarget, setDeleteConversationTarget] = useState(null)
+  const [newChatOpen, setNewChatOpen] = useState(false)
+  const [newChatSearch, setNewChatSearch] = useState('')
   const [previewMedia, setPreviewMedia] = useState(null)
   const [replyTo, setReplyTo] = useState(null)
-  const [recording, setRecording] = useState(false)
   const [contextMenu, setContextMenu] = useState(null)
   const [blockedIds, setBlockedIds] = useState(() => new Set())
   const [pinnedIds, setPinnedIds] = useState(() => {
-    try { return new Set(JSON.parse(localStorage.getItem('chat_pinned') || '[]')) } catch { return new Set() }
+    try { return new Set(JSON.parse(localStorage.getItem(chatStorageKey('pinned', user._id)) || '[]')) } catch { return new Set() }
   })
   const [mutedIds, setMutedIds] = useState(() => {
-    try { return new Set(JSON.parse(localStorage.getItem('chat_muted') || '[]')) } catch { return new Set() }
+    try { return new Set(JSON.parse(localStorage.getItem(chatStorageKey('muted', user._id)) || '[]')) } catch { return new Set() }
   })
   const [forwardTarget, setForwardTarget] = useState(null)
   const [galleryOpen, setGalleryOpen] = useState(false)
-  const mediaRecorderRef = useRef(null)
-  const audioChunksRef = useRef([])
 
   useEffect(() => {
     if (!contextMenu) return
@@ -160,6 +181,8 @@ function Chat() {
   const historyRequest = useRef(0)
   const typingTimer = useRef(null)
   const messagesListRef = useRef(null)
+  const stickToBottom = useRef(true)
+  const pendingMessageId = useRef(null)
   const fileInputRef = useRef(null)
 
   const request = useCallback(async (path, options = {}) => {
@@ -173,6 +196,7 @@ function Chat() {
   const refreshList = useCallback(async () => {
     try {
       const [people, chats] = await Promise.all([request('/users'), request('/messages')])
+      setBlockedIds(new Set(chats.blockedUserIds || []))
       setUsers(people.users.filter(item => item._id !== user._id))
       setConversations(chats.conversations)
       setError('')
@@ -185,7 +209,15 @@ function Chat() {
     try {
       const data = await request(`/messages/${id}`)
       if (selectedId.current === id && historyRequest.current === sequence) {
-        setMessages(data.messages)
+        setMessages(previous => {
+          const current = previous.filter(item =>
+            (String(item.from) === String(user._id) && String(item.to) === String(id)) ||
+            (String(item.from) === String(id) && String(item.to) === String(user._id))
+          )
+          const byId = new Map(data.messages.map(item => [item._id, item]))
+          for (const item of current) byId.set(item._id, item)
+          return [...byId.values()].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt) || String(a._id).localeCompare(String(b._id)))
+        })
         setHistoryLoading(false)
       }
     } catch (e) {
@@ -194,9 +226,17 @@ function Chat() {
         setHistoryLoading(false)
       }
     }
-  }, [request])
+  }, [request, user._id])
 
   useEffect(() => { refreshList() }, [refreshList])
+  useEffect(() => {
+    if (!linkedUserId) return
+    const person = _users.find(item => String(item._id) === linkedUserId)
+    if (!person) return
+    pendingMessageId.current = searchParams.get('message')
+    setSelected(person)
+    setSearchParams({}, { replace: true })
+  }, [_users, linkedUserId, searchParams, setSearchParams])
   useEffect(() => {
     selectedId.current = selected?._id || null
     historyRequest.current++
@@ -264,6 +304,8 @@ function Chat() {
   }, [sendTyping])
 
   function selectPerson(person) {
+    pendingMessageId.current = null
+    stickToBottom.current = true
     stopTyping()
     setTyping(false)
     setText('')
@@ -309,9 +351,9 @@ function Chat() {
       setError('Faqat rasm yoki video yuklash mumkin')
       return
     }
-    const maxBytes = isImage ? 5 * 1024 * 1024 : 30 * 1024 * 1024
+    const maxBytes = isImage ? 5 * 1024 * 1024 : 10 * 1024 * 1024
     if (file.size > maxBytes) {
-      setError(isImage ? 'Rasm hajmi 5MB dan oshmasligi kerak' : 'Video hajmi 30MB dan oshmasligi kerak')
+      setError(isImage ? 'Rasm hajmi 5MB dan oshmasligi kerak' : 'Video hajmi 10MB dan oshmasligi kerak')
       return
     }
     setSending(true)
@@ -364,72 +406,23 @@ function Chat() {
     }
   }
 
-  async function startRecording() {
-    if (!selected || sending || recording) return
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const preferredType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(type => MediaRecorder.isTypeSupported?.(type))
-      const recorder = preferredType ? new MediaRecorder(stream, { mimeType: preferredType }) : new MediaRecorder(stream)
-      audioChunksRef.current = []
-      recorder.ondataavailable = event => {
-        if (event.data.size > 0) audioChunksRef.current.push(event.data)
-      }
-      recorder.onstop = async () => {
-        stream.getTracks().forEach(track => track.stop())
-        const mimeType = recorder.mimeType || preferredType || 'audio/webm'
-        const blob = new Blob(audioChunksRef.current, { type: mimeType })
-        if (blob.size === 0) return
-        setSending(true)
-        try {
-          const mediaUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader()
-            reader.onload = () => resolve(reader.result)
-            reader.onerror = () => reject(new Error('Audio o‘qib bo‘lmadi'))
-            reader.readAsDataURL(blob)
-          })
-          const data = await request(`/messages/${selected._id}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kind: 'audio', mediaUrl, replyTo: replyTo?._id || null }),
-          })
-          setReplyTo(null)
-          appendMessage(data.message)
-          updateConversationPreview(selected, data.message)
-        } catch (e) { setError(e.message || 'Ovozli xabar yuborilmadi') }
-        finally { setSending(false) }
-      }
-      mediaRecorderRef.current = recorder
-      recorder.start(250)
-      setRecording(true)
-    } catch {
-      setError('Mikrofonga ruxsat berilmadi')
-    }
-  }
-
-  function stopRecording() {
-    if (mediaRecorderRef.current && recording) {
-      mediaRecorderRef.current.stop()
-      setRecording(false)
-    }
-  }
-
   useEffect(() => {
     if (!selected?._id) return
     try {
-      const drafts = JSON.parse(localStorage.getItem('chat_drafts') || '{}')
+      const drafts = JSON.parse(localStorage.getItem(chatStorageKey('drafts', user._id)) || '{}')
       setText(drafts[selected._id] || '')
     } catch { setText('') }
-  }, [selected?._id])
+  }, [selected?._id, user._id])
 
   useEffect(() => {
     if (!selected?._id) return
     try {
-      const drafts = JSON.parse(localStorage.getItem('chat_drafts') || '{}')
+      const drafts = JSON.parse(localStorage.getItem(chatStorageKey('drafts', user._id)) || '{}')
       if (text) drafts[selected._id] = text
       else delete drafts[selected._id]
-      localStorage.setItem('chat_drafts', JSON.stringify(drafts))
+      localStorage.setItem(chatStorageKey('drafts', user._id), JSON.stringify(drafts))
     } catch { /* ignore storage errors */ }
-  }, [selected?._id, text])
+  }, [selected?._id, text, user._id])
 
   function togglePin(person) {
     setContextMenu(null)
@@ -437,8 +430,17 @@ function Chat() {
       const next = new Set(prev)
       if (next.has(String(person._id))) next.delete(String(person._id))
       else next.add(String(person._id))
-      localStorage.setItem('chat_pinned', JSON.stringify([...next]))
+      localStorage.setItem(chatStorageKey('pinned', user._id), JSON.stringify([...next]))
       return next
+    })
+  }
+
+  function openConversationMenu(event, person) {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    setContextMenu({
+      x: event.type === 'contextmenu' ? event.clientX : bounds.right,
+      y: event.type === 'contextmenu' ? event.clientY : bounds.bottom,
+      person,
     })
   }
 
@@ -448,7 +450,7 @@ function Chat() {
       const next = new Set(prev)
       if (next.has(String(person._id))) next.delete(String(person._id))
       else next.add(String(person._id))
-      localStorage.setItem('chat_muted', JSON.stringify([...next]))
+      localStorage.setItem(chatStorageKey('muted', user._id), JSON.stringify([...next]))
       return next
     })
   }
@@ -488,6 +490,7 @@ function Chat() {
 
   async function handleDeleteConversation(person) {
     setContextMenu(null)
+    setDeleteConversationTarget(null)
     try {
       await request(`/messages/conversation/${person._id}`, { method: 'DELETE' })
       setConversations(prev => prev.filter(item => String(item.user._id) !== String(person._id)))
@@ -522,24 +525,55 @@ function Chat() {
   const chatMedia = useMemo(() => messages.filter(m => !m.deleted && (m.kind === 'image' || m.kind === 'video' || m.kind === 'gif') && m.mediaUrl), [messages])
   const isOnline = person => onlineUsers.has(String(person._id))
   const visibleMessages = useMemo(() => search.trim() ? messages.filter(message => message.text?.toLowerCase().includes(search.trim().toLowerCase())) : messages, [messages, search])
+  const availablePeople = useMemo(() => _users.filter(person => `${person.fullName} ${person.username}`.toLowerCase().includes(newChatSearch.trim().toLowerCase())), [_users, newChatSearch])
 
   useEffect(() => {
     const container = messagesListRef.current
     if (!container) return
-    container.scrollTop = container.scrollHeight
+    if (stickToBottom.current) container.scrollTop = container.scrollHeight
   }, [visibleMessages.length, typing, selected?._id])
+  useEffect(() => {
+    if (!pendingMessageId.current || historyLoading) return
+    const target = [...(messagesListRef.current?.querySelectorAll('[data-message-id]') || [])]
+      .find(element => element.dataset.messageId === pendingMessageId.current)
+    if (target) {
+      target.scrollIntoView({ block: 'center' })
+      stickToBottom.current = false
+      pendingMessageId.current = null
+    }
+  }, [historyLoading, visibleMessages])
 
   return (
     <section className="w-full">
       <div className="mb-4 flex items-center justify-between"><h1 className="text-balance text-2xl font-semibold">Chat</h1><span className={`badge gap-1.5 ${connected ? 'badge-success badge-outline' : 'badge-ghost'}`}><span className={`size-2 rounded-full ${connected ? 'bg-success' : 'bg-base-content/40'}`} aria-hidden="true" />{connected ? 'Ulangan' : 'Ulanmoqda…'}</span></div>
       {error && <div role="alert" className="alert alert-error mb-4"><span>{error}</span><button className="btn btn-sm" onClick={refreshList}>Qayta urinish</button></div>}
       <div className="grid h-[calc(100dvh-8.5rem)] min-h-[32rem] max-h-[56rem] min-w-0 overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm sm:min-h-[36rem] md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <aside className={`${selected ? 'hidden md:block' : 'block'} min-w-0 overflow-y-auto border-b border-base-300 p-3 md:border-b-0 md:border-r md:p-4`}><h2 className="mb-3 px-2 font-semibold">Suhbatlar</h2>{loading ? <div className="skeleton h-16 w-full" /> : ordered.length === 0 ? <p className="text-base-content/60">Boshqa foydalanuvchilar yo'q.</p> : <ul className="space-y-1">{ordered.map(person => { const isBlocked = blockedIds.has(String(person._id)); return <li key={person._id} onContextMenu={event => { event.preventDefault(); setContextMenu({ x: event.clientX, y: event.clientY, person }) }}><button onClick={() => selectPerson(person)} className={`flex min-h-16 w-full items-center gap-3 rounded-box p-2 text-left transition-colors hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected?._id === person._id ? 'bg-base-200' : ''} ${isBlocked ? 'bg-error/10 opacity-75' : ''}`}><Link to={`/profile/${person.username}`} state={{ user: person }} aria-label={`${person.fullName} profilini ochish`} onClick={event => event.stopPropagation()} className="relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Avatar user={person} size="sm" /><span className={`absolute right-0 bottom-0 size-3 rounded-full border-2 border-base-100 ${isOnline(person) ? 'bg-success' : 'bg-base-300'}`} aria-label={isOnline(person) ? 'Online' : 'Offline'} /></Link><span className="min-w-0 flex-1"><span className="flex items-center gap-1 truncate font-medium">{person.fullName}{isBlocked && <span className="badge badge-error badge-xs gap-0.5"><PiProhibit aria-hidden="true" />Bloklangan</span>}{pinnedIds.has(String(person._id)) && <PiPushPin className="shrink-0 text-xs text-primary" aria-label="Qadalgan" />}{mutedIds.has(String(person._id)) && <PiBellSlash className="shrink-0 text-xs text-base-content/50" aria-label="Ovozsiz" />}</span><span className="block truncate text-sm text-base-content/60">{formatPreview(conversations.find(c => c.user._id === person._id)?.lastMessage, person.username)}</span></span></button></li> })}</ul>}</aside>
+        <aside className={`${selected ? 'hidden md:block' : 'block'} min-w-0 overflow-y-auto border-b border-base-300 p-3 md:border-b-0 md:border-r md:p-4`}>
+          <div className="mb-3 flex items-center justify-between px-2"><h2 className="font-semibold">Suhbatlar</h2><button type="button" className="btn btn-ghost btn-sm btn-circle" aria-label="Yangi suhbat" title="Yangi suhbat" onClick={() => setNewChatOpen(true)}><PiPlus aria-hidden="true" /></button></div>
+          {loading ? <div className="skeleton h-16 w-full" /> : ordered.length === 0 ? <p className="text-base-content/60">Boshqa foydalanuvchilar yo'q.</p> : (
+            <ul className="space-y-1">
+              {ordered.map(person => (
+                <ConversationRow
+                  key={person._id}
+                  person={person}
+                  active={selected?._id === person._id}
+                  blocked={blockedIds.has(String(person._id))}
+                  pinned={pinnedIds.has(String(person._id))}
+                  muted={mutedIds.has(String(person._id))}
+                  online={isOnline(person)}
+                  lastMessage={conversations.find(item => String(item.user._id) === String(person._id))?.lastMessage}
+                  onSelect={selectPerson}
+                  onMenu={openConversationMenu}
+                />
+              ))}
+            </ul>
+          )}
+        </aside>
         <div className={`${selected ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-col`}>
           {!selected ? <p className="m-auto p-6 text-center text-base-content/60">Yozishish uchun foydalanuvchini tanlang.</p> : <>
             <div className="flex min-w-0 items-center gap-3 border-b border-base-300 p-3 sm:p-4"><button type="button" className="btn btn-ghost btn-sm btn-square md:hidden" aria-label="Suhbatlar ro'yxatiga qaytish" onClick={() => { stopTyping(); setSelected(null) }}><PiArrowLeft aria-hidden="true" /></button><Link to={`/profile/${selected.username}`} state={{ user: selected }} aria-label={`${selected.fullName} profilini ochish`} className="relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Avatar user={selected} size="sm" /><span className={`absolute right-0 bottom-0 size-3 rounded-full border-2 border-base-100 ${isOnline(selected) ? 'bg-success' : 'bg-base-300'}`} aria-hidden="true" /></Link><span className="min-w-0"><span className="block truncate font-semibold">{selected.fullName}</span><span className={`block text-xs ${isOnline(selected) ? 'text-success' : 'text-base-content/60'}`}>{typing ? 'Yozmoqda…' : isOnline(selected) ? 'Online' : formatLastSeen(lastSeenByUser[selected._id] || selected.lastSeen)}</span></span><div className="ml-auto flex items-center gap-1"><button type="button" className="btn btn-ghost btn-sm btn-square" aria-label="Media galereyasi" title="Media galereyasi" onClick={() => setGalleryOpen(true)}><PiImages aria-hidden="true" /></button><button type="button" className={`btn btn-ghost btn-sm btn-square ${searchOpen ? 'bg-base-200' : ''}`} aria-label="Chatdan qidirish" onClick={() => setSearchOpen(previous => !previous)}><PiMagnifyingGlass aria-hidden="true" /></button></div></div>
             {searchOpen && <div className="border-b border-base-300 p-3"><input autoFocus aria-label="Chatdan qidirish" className="input input-bordered input-sm w-full" value={search} onChange={event => setSearch(event.target.value)} placeholder="Xabarlardan qidiring…" /></div>}
-            <div ref={messagesListRef} className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8" aria-live="polite">{historyLoading ? <div className="skeleton h-14 w-2/3" /> : visibleMessages.length === 0 && !typing ? <p className="text-base-content/60">{search ? 'Mos xabar topilmadi.' : 'Hali xabarlar yo\'q. Salom deb yozing!'}</p> : visibleMessages.map(message => <DaisyMessageItem key={message._id} message={message} isMine={String(message.from) === String(user._id)} currentUserId={user._id} onEdit={item => { setEditingId(item._id); setEditText(item.text) }} onDelete={id => setDeleteTargetId(id)} onPreview={setPreviewMedia} onReply={setReplyTo} onReact={reactToMessage} onForward={setForwardTarget} />)}{typing && <div className="flex items-center text-sm text-base-content/60" aria-live="polite"><span className="chat-bubble bg-base-200 text-base-content"><span className="loading loading-dots loading-sm" aria-label="Foydalanuvchi yozmoqda" /></span></div>}</div>
+            <div ref={messagesListRef} onScroll={event => { const box = event.currentTarget; stickToBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80 }} className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8" aria-live="polite">{historyLoading ? <div className="skeleton h-14 w-2/3" /> : visibleMessages.length === 0 && !typing ? <p className="text-base-content/60">{search ? 'Mos xabar topilmadi.' : 'Hali xabarlar yo\'q. Salom deb yozing!'}</p> : visibleMessages.map(message => <DaisyMessageItem key={message._id} message={message} isMine={String(message.from) === String(user._id)} currentUserId={user._id} onEdit={item => { setEditingId(item._id); setEditText(item.text) }} onDelete={id => setDeleteTargetId(id)} onPreview={setPreviewMedia} onReply={setReplyTo} onReact={reactToMessage} onForward={setForwardTarget} />)}{typing && <div className="flex items-center text-sm text-base-content/60" aria-live="polite"><span className="chat-bubble bg-base-200 text-base-content"><span className="loading loading-dots loading-sm" aria-label="Foydalanuvchi yozmoqda" /></span></div>}</div>
             {replyTo && !editingId && (
               <div className="flex items-center justify-between gap-2 border-t border-base-300 bg-base-200/70 px-4 py-2 text-sm">
                 <div className="min-w-0 truncate border-l-2 border-primary pl-2">
@@ -549,14 +583,14 @@ function Chat() {
                 <button type="button" className="btn btn-ghost btn-xs btn-circle" aria-label="Javobni bekor qilish" onClick={() => setReplyTo(null)}><PiX aria-hidden="true" /></button>
               </div>
             )}
-            {editingId ? <form onSubmit={saveEdit} className="flex gap-2 border-t border-base-300 bg-base-200/50 p-3 sm:p-4"><input aria-label="Xabarni tahrirlash" className="input input-bordered min-w-0 flex-1" value={editText} onChange={event => setEditText(event.target.value)} /><button type="button" className="btn btn-ghost btn-square" aria-label="Bekor qilish" title="Bekor qilish" onClick={() => setEditingId(null)}><PiX aria-hidden="true" /></button><button className="btn btn-primary btn-square" aria-label="Saqlash" title="Saqlash"><PiCheck aria-hidden="true" /></button></form> : <form onSubmit={send} className="relative flex items-center gap-2 border-t border-base-300 bg-base-100 p-4 sm:p-5"><input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={sendMedia} /><button type="button" className="btn btn-circle btn-md shrink-0 border border-base-300 bg-base-200 text-xl hover:bg-base-300" aria-label="Rasm yoki video yuklash" title="Rasm (5MB) / Video (30MB)" disabled={sending || recording} onClick={() => fileInputRef.current?.click()}><PiImage aria-hidden="true" /></button><button type="button" className={`btn btn-circle btn-md shrink-0 border text-xl ${recording ? 'btn-error animate-pulse border-error' : 'border-base-300 bg-base-200 hover:bg-base-300'}`} aria-label={recording ? 'Yozishni to‘xtatish' : 'Ovozli xabar yozish'} title={recording ? 'To‘xtatish va yuborish' : 'Ovozli xabar'} disabled={sending} onClick={recording ? stopRecording : startRecording}>{recording ? <PiStop aria-hidden="true" /> : <PiMicrophone aria-hidden="true" />}</button><button type="button" className="btn btn-circle btn-md shrink-0 border border-base-300 bg-base-200 text-xl hover:bg-base-300" aria-label="Emoji tanlash" onClick={() => setEmojiOpen(previous => !previous)}><PiSmiley aria-hidden="true" /></button><input aria-label="Xabar matni" name="message" autoComplete="off" className="input min-h-12 min-w-0 flex-1 rounded-2xl border-base-300 bg-base-200 px-5 text-base shadow-inner focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" value={text} maxLength={5000} onChange={changeText} placeholder={recording ? 'Ovoz yozilmoqda…' : 'Xabar yozing…'} disabled={recording} /><button type="submit" className="btn btn-circle btn-primary min-h-12 min-w-12 shrink-0 disabled:opacity-50" aria-label="Xabar yuborish" title="Xabar yuborish" disabled={sending || recording || !text.trim()}>{sending ? <span className="loading loading-spinner loading-sm" aria-label="Yuborilmoqda" /> : <PiPaperPlaneTilt aria-hidden="true" className="text-xl" />}</button>{emojiOpen && <div className="absolute bottom-full left-3 mb-2 grid w-64 grid-cols-8 gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-xl">{emojis.map(emoji => <button key={emoji} type="button" className="btn btn-ghost btn-sm text-xl" onClick={() => addEmoji(emoji)}>{emoji}</button>)}</div>}</form>}
+            {editingId ? <form onSubmit={saveEdit} className="flex gap-2 border-t border-base-300 bg-base-200/50 p-3 sm:p-4"><input aria-label="Xabarni tahrirlash" className="input input-bordered min-w-0 flex-1" value={editText} onChange={event => setEditText(event.target.value)} /><button type="button" className="btn btn-ghost btn-square" aria-label="Bekor qilish" title="Bekor qilish" onClick={() => setEditingId(null)}><PiX aria-hidden="true" /></button><button className="btn btn-primary btn-square" aria-label="Saqlash" title="Saqlash"><PiCheck aria-hidden="true" /></button></form> : <form onSubmit={send} className="relative flex items-center gap-2 border-t border-base-300 bg-base-100 p-4 sm:p-5"><input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={sendMedia} /><button type="button" className="btn btn-circle btn-md shrink-0 border border-base-300 bg-base-200 text-xl hover:bg-base-300" aria-label="Rasm yoki video yuklash" title="Rasm (5MB) / Video (10MB)" disabled={sending} onClick={() => fileInputRef.current?.click()}><PiImage aria-hidden="true" /></button><button type="button" className="btn btn-circle btn-md shrink-0 border border-base-300 bg-base-200 text-xl hover:bg-base-300" aria-label="Emoji tanlash" onClick={() => setEmojiOpen(previous => !previous)}><PiSmiley aria-hidden="true" /></button><input aria-label="Xabar matni" name="message" autoComplete="off" className="input min-h-12 min-w-0 flex-1 rounded-2xl border-base-300 bg-base-200 px-5 text-base shadow-inner focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30" value={text} maxLength={5000} onChange={changeText} placeholder="Xabar yozing…" /><button type="submit" className="btn btn-circle btn-primary min-h-12 min-w-12 shrink-0 disabled:opacity-50" aria-label="Xabar yuborish" title="Xabar yuborish" disabled={sending || !text.trim()}>{sending ? <span className="loading loading-spinner loading-sm" aria-label="Yuborilmoqda" /> : <PiPaperPlaneTilt aria-hidden="true" className="text-xl" />}</button>{emojiOpen && <div className="absolute bottom-full left-3 mb-2 grid w-64 grid-cols-8 gap-1 rounded-box border border-base-300 bg-base-100 p-2 shadow-xl">{emojis.map(emoji => <button key={emoji} type="button" className="btn btn-ghost btn-sm text-xl" onClick={() => addEmoji(emoji)}>{emoji}</button>)}</div>}</form>}
           </>}
         </div>
       </div>
       {contextMenu && (
         <ul
           className="menu fixed z-50 w-56 rounded-box border border-base-300 bg-base-100 p-1.5 shadow-xl"
-          style={{ top: Math.min(contextMenu.y, window.innerHeight - 190), left: Math.min(contextMenu.x, window.innerWidth - 235) }}
+          style={{ top: Math.max(8, Math.min(contextMenu.y, window.innerHeight - 190)), left: Math.max(8, Math.min(contextMenu.x, window.innerWidth - 235)) }}
           onClick={event => event.stopPropagation()}
         >
           <li>
@@ -591,12 +625,31 @@ function Chat() {
             </button>
           </li>
           <li>
-            <button type="button" className="text-error" onClick={() => handleDeleteConversation(contextMenu.person)}>
+            <button type="button" className="text-error" onClick={() => { setDeleteConversationTarget(contextMenu.person); setContextMenu(null) }}>
               <PiTrash aria-hidden="true" />
               Suhbatni o‘chirish
             </button>
           </li>
         </ul>
+      )}
+      {deleteConversationTarget && (
+        <dialog open className="modal modal-open" aria-labelledby="delete-conversation-title">
+          <div className="modal-box max-w-sm">
+            <h2 id="delete-conversation-title" className="text-lg font-semibold">Suhbatni o‘chirish</h2>
+            <p className="py-3 text-sm text-base-content/70">{deleteConversationTarget.fullName} bilan eski xabarlar faqat sizdan yashiriladi. Yangi xabar kelsa suhbat qayta ko‘rinadi.</p>
+            <div className="modal-action"><button type="button" className="btn" onClick={() => setDeleteConversationTarget(null)}>Bekor qilish</button><button type="button" className="btn btn-error" onClick={() => handleDeleteConversation(deleteConversationTarget)}>O‘chirish</button></div>
+          </div>
+        </dialog>
+      )}
+      {newChatOpen && (
+        <dialog open className="modal modal-open" aria-labelledby="new-chat-title">
+          <div className="modal-box max-w-sm">
+            <h2 id="new-chat-title" className="text-lg font-semibold">Yangi suhbat</h2>
+            <input type="search" name="new-chat-search" aria-label="Foydalanuvchini qidirish" autoComplete="off" className="input input-bordered my-3 w-full" placeholder="Ism yoki username…" value={newChatSearch} onChange={event => setNewChatSearch(event.target.value)} />
+            {availablePeople.length === 0 ? <p className="py-4 text-sm text-base-content/60">Foydalanuvchi topilmadi.</p> : <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">{availablePeople.map(person => <li key={person._id}><button type="button" className="flex w-full items-center gap-3 rounded-box p-2 text-left hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" onClick={() => { selectPerson(person); setNewChatOpen(false); setNewChatSearch('') }}><Avatar user={person} size="sm" /><span className="min-w-0"><span className="block truncate font-medium">{person.fullName}</span><span className="block truncate text-xs text-base-content/60">@{person.username}</span></span></button></li>)}</ul>}
+            <div className="modal-action"><button type="button" className="btn" onClick={() => { setNewChatOpen(false); setNewChatSearch('') }}>Yopish</button></div>
+          </div>
+        </dialog>
       )}
       {forwardTarget && (
         <dialog className="modal modal-open" aria-modal="true" role="dialog">

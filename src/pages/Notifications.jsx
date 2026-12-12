@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import { API_URL } from '../config'
 import useChatSocket from '../hooks/useChatSocket'
@@ -19,11 +19,11 @@ const filterTabs = [
   { key: 'comment', label: 'Izoh' },
   { key: 'message', label: 'Xabar' },
 ]
+const notificationDate = new Intl.DateTimeFormat('uz-UZ', { dateStyle: 'medium', timeStyle: 'short' })
 
 function Notifications() {
   const { token } = useSelector(state => state.user)
   const dispatch = useDispatch()
-  const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [filter, setFilter] = useState('all')
   const [loading, setLoading] = useState(true)
@@ -62,37 +62,44 @@ function Notifications() {
   useChatSocket(token, onEvent)
   const filteredItems = useMemo(() => filter === 'all' ? items : items.filter(item => item.type === filter), [items, filter])
 
-  function handleOpen(item) {
+  function notificationDestination(item) {
     if (item.type === 'message') {
-      navigate('/chat')
-      return
+      const userId = item.from?._id
+      const query = new URLSearchParams()
+      if (userId) query.set('user', userId)
+      if (item.targetId) query.set('message', item.targetId)
+      return { to: query.toString() ? `/chat?${query}` : '/chat' }
+    }
+    if (item.type === 'like' || item.type === 'comment') {
+      return { to: '/profile' }
     }
     if (item.from?.username) {
-      navigate(`/profile/${item.from.username}`, { state: { user: item.from } })
+      return { to: `/profile/${item.from.username}`, state: { user: item.from } }
     }
+    return { to: '/notifications' }
   }
 
   return (
     <section>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Bildirishnomalar</h1>
-        <div role="tablist" className="tabs tabs-box tabs-sm">
+        <div role="group" aria-label="Bildirishnomalarni filtrlash" className="tabs tabs-box tabs-sm">
           {filterTabs.map(tab => (
-            <button key={tab.key} type="button" role="tab" className={`tab ${filter === tab.key ? 'tab-active' : ''}`} onClick={() => setFilter(tab.key)}>
+            <button key={tab.key} type="button" aria-pressed={filter === tab.key} className={`tab ${filter === tab.key ? 'tab-active' : ''}`} onClick={() => setFilter(tab.key)}>
               {tab.label}
             </button>
           ))}
         </div>
       </div>
       {error && <div role="alert" className="alert alert-error mb-4"><span>{error}</span><button className="btn btn-sm" onClick={refresh}>Qayta urinish</button></div>}
-      {loading ? <div className="skeleton h-16 w-full" /> : filteredItems.length === 0 ? <p className="text-base-content/60">Hozircha bildirishnomalar yo'q.</p> : (
-        <ul className="space-y-2">
+      {loading ? <div className="skeleton h-16 w-full" /> : filteredItems.length === 0 ? <p className="text-base-content/60">{filter === 'all' ? "Hozircha bildirishnomalar yo'q." : "Bu turdagi bildirishnomalar yo'q."}</p> : (
+        <ul className="space-y-2" aria-live="polite">
           {filteredItems.map(item => (
             <li key={item._id}>
-              <button type="button" onClick={() => handleOpen(item)} className={`flex w-full items-center gap-3 rounded-box p-4 text-left transition-colors hover:bg-base-200 ${item.read ? 'bg-base-100' : 'bg-primary/10'}`}>
+              <Link {...notificationDestination(item)} className={`flex w-full items-center gap-3 rounded-box p-4 text-left transition-colors hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${item.read ? 'bg-base-100' : 'bg-primary/10'}`}>
                 {item.from && <Avatar user={item.from} size="sm" />}
-                <p><span className="font-semibold">@{item.from?.username || "o'chirilgan foydalanuvchi"}</span> {labels[item.type] || 'yangi bildirishnoma'}</p>
-              </button>
+                <span className="min-w-0 flex-1"><span className="block"><span className="font-semibold">@{item.from?.username || "o'chirilgan foydalanuvchi"}</span> {labels[item.type] || 'yangi bildirishnoma'}</span>{item.createdAt && <time dateTime={item.createdAt} className="mt-1 block text-xs text-base-content/60">{notificationDate.format(new Date(item.createdAt))}</time>}</span>
+              </Link>
             </li>
           ))}
         </ul>

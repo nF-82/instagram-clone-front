@@ -79,8 +79,9 @@ Backend (✅):
 - `GET /notifications` (yangisi birinchi), `PATCH /notifications/read`: hammasini o'qilgan qilish.
 
 Front (✅):
-- Chat: chapda suhbatlar ro'yxati (faqat yozishilgan userlar, pin/mute/block/delete, qoralama), o'ngda tanlangan yozishma, rasm/video kattalashtirish va yuklab olish, ovozli xabar, reply, tezkor emoji reaksiya, forward, media galereyasi va WebSocket real-time yangilanish.
+- Chat: chapda suhbatlar ro'yxati (faqat yozishilgan userlar, pin/mute/block/delete, qoralama), o'ngda tanlangan yozishma, rasm/video kattalashtirish va yuklab olish, reply, tezkor emoji reaksiya, forward, media galereyasi va WebSocket real-time yangilanish. Yangi ovozli xabar yuborish olib tashlandi; eski audio xabarlar tarixda ko'rinadi.
 - Notifications: ro'yxat, filtr tablari, bosilganda profil/chatga o'tish, sidebar unread badge, o'qilmaganlar ajralib turadi va sahifa ochilganda hammasi o'qilgan bo'ladi.
+- Like/comment bildirishnomasini postga olib borish va post/izoh amallaridan yaratish shu branchda post modeli va sahifasi yo'qligi sabab integratsiya bosqichida qolgan.
 
 ### Mirolim: Reels
 
