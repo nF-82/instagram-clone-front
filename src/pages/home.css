@@ -1,0 +1,277 @@
+/* Styles and motion used only on the home page (Home.jsx and its components).
+   Colors come from the daisyUI theme, so light and dark both work. */
+
+/* story row scrolls sideways without a visible scrollbar */
+.home-no-scrollbar {
+  scrollbar-width: none;
+}
+.home-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- Story ring: a camera aperture, like the Lahza logo ----------
+   Six lime blades with thin gaps. A story you have not seen yet = lime blades,
+   already seen = one quiet grey ring. */
+.home-story-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 3.5px;
+  border-radius: 9999px;
+}
+.home-story-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-conic-gradient(from -15deg, var(--color-primary) 0deg 52deg, transparent 52deg 60deg);
+  /* keep only a 3.5px ring, cut out the middle */
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3.5px));
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.home-story-ring[data-seen='true']::before {
+  background: var(--color-base-300);
+}
+.home-story-ring[data-empty='true']::before {
+  background: none;
+}
+/* the gap between the ring and the photo */
+.home-story-ring > .home-story-photo {
+  border-radius: 9999px;
+  padding: 2px;
+  background: var(--color-base-100);
+}
+
+/* ---------- Comments ---------- */
+.home-comment {
+  transition: background-color 0.2s;
+}
+.home-comment:hover {
+  background: color-mix(in oklch, var(--color-base-content) 4%, transparent);
+}
+/* deleted comment: fades and folds away */
+.home-comment-leave {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 0.28s, transform 0.28s;
+  pointer-events: none;
+}
+
+/* ---------- Motion (only when the user has not asked for less motion) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* the one page-load moment: the aperture blades open one story after another */
+  .home-story-ring::before {
+    animation: home-aperture-open 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+  /* hover / keyboard focus turns the blades a little, like twisting a lens */
+  .home-story-button:hover .home-story-ring::before,
+  .home-story-button:focus-visible .home-story-ring::before {
+    transform: rotate(45deg);
+  }
+
+  /* like button: short pop when a like is added */
+  .home-like-pop {
+    animation: home-like-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* double tap on a photo: heart grows, lime ring spreads out */
+  .home-burst-heart {
+    animation: home-burst-heart 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .home-burst-ring {
+    animation: home-burst-ring 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* new post from "Yaratish" slides into the top of the feed */
+  .home-post-new {
+    animation: home-post-new 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* comments window: loaded comments rise one after another */
+  .home-comment-enter {
+    animation: home-comment-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* new comment: slides in, lime light fades out behind it */
+  .home-comment-new {
+    animation:
+      home-comment-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both,
+      home-comment-glow 1.8s ease-out both;
+  }
+
+  /* send button appears with a small pop when there is text */
+  .home-send-in {
+    animation: home-like-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  /* while sending, the paper plane flies away and comes back */
+  .home-send-fly {
+    animation: home-send-fly 0.7s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+  }
+
+  /* story like: the heart pops, small lime ring spreads out */
+  .home-story-like-ring {
+    animation: home-burst-ring 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* story viewer opens from the middle */
+  .home-viewer-enter {
+    animation: home-viewer-enter 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+/* without animation the burst still has to disappear */
+@media (prefers-reduced-motion: reduce) {
+  .home-burst-heart,
+  .home-burst-ring,
+  .home-story-like-ring {
+    animation: home-fade-out 0.6s linear forwards;
+  }
+}
+
+/* story progress bar: this is a timer, not decoration, so it runs in both modes */
+.home-story-progress {
+  animation: home-story-fill var(--duration, 5s) linear forwards;
+  transform-origin: left;
+}
+.home-story-progress[data-paused='true'] {
+  animation-play-state: paused;
+}
+
+@keyframes home-aperture-open {
+  from {
+    transform: rotate(-135deg) scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes home-like-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes home-burst-heart {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(0.95);
+  }
+  70% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1) translateY(-12px);
+    opacity: 0;
+  }
+}
+
+@keyframes home-burst-ring {
+  from {
+    transform: scale(0.3);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes home-fade-out {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes home-post-new {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes home-comment-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes home-comment-glow {
+  from {
+    background-color: color-mix(in oklch, var(--color-primary) 30%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@keyframes home-send-fly {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  45% {
+    transform: translate(14px, -14px) scale(0.6);
+    opacity: 0;
+  }
+  55% {
+    transform: translate(-14px, 14px) scale(0.6);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes home-viewer-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes home-story-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
