@@ -10,10 +10,14 @@ import {
   PiMagnifyingGlass,
   PiMagnifyingGlassBold,
 } from 'react-icons/pi'
+import { useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { API_URL } from '../config'
 import Avatar from './Avatar'
 import Logo from './Logo'
+import useChatSocket from '../hooks/useChatSocket'
 
 // menu items: every page has an outline icon and a filled icon for the active state
 const links = [
@@ -23,6 +27,36 @@ const links = [
   { to: '/chat', label: 'Chat', icon: PiChatCircle, activeIcon: PiChatCircleFill },
   { to: '/notifications', label: 'Bildirishnomalar', icon: PiBell, activeIcon: PiBellFill },
 ]
+
+let lastSoundAt = 0
+
+function playNotificationSound() {
+  const nowMs = Date.now()
+  if (nowMs - lastSoundAt < 500) return
+  lastSoundAt = nowMs
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext
+    const context = new AudioContext()
+    const now = context.currentTime
+    const notes = [
+      { freq: 659.25, start: 0, duration: 0.11 },
+      { freq: 987.77, start: 0.07, duration: 0.18 },
+    ]
+    for (const { freq, start, duration } of notes) {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(freq, now + start)
+      gain.gain.setValueAtTime(0.0001, now + start)
+      gain.gain.exponentialRampToValueAtTime(0.09, now + start + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + duration)
+      oscillator.connect(gain).connect(context.destination)
+      oscillator.start(now + start)
+      oscillator.stop(now + start + duration)
+    }
+    setTimeout(() => context.close().catch(() => {}), 500)
+  } catch { /* Audio is optional and may be blocked by the browser. */ }
+}
 
 // Side menu item (computers): icon only, name in a tooltip on hover,
 // active page = filled icon + green bar on the left edge.
@@ -78,6 +112,45 @@ function DockLink({ link }) {
 // Without a token the user is sent to /login.
 function MainLayout() {
   const { user, token } = useSelector((state) => state.user)
+  const userId = user?._id
+  const location = useLocation()
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
+
+  useEffect(() => {
+    if (!token) return
+    if (location.pathname === '/notifications') {
+      setUnreadNotifications(0)
+      return
+    }
+    fetch(`${API_URL}/notifications`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data?.notifications) {
+          setUnreadNotifications(data.notifications.filter(n => !n.read).length)
+        }
+      })
+      .catch(() => {})
+  }, [token, location.pathname])
+
+  const onSocketEvent = useCallback((event, payload) => {
+    let muted = false
+    try {
+      const ids = JSON.parse(localStorage.getItem(`chat_muted_${userId}`) || '[]')
+      const from = payload?.from?._id || payload?.from
+      muted = ids.includes(String(from))
+    } catch { /* Muting is optional when local storage is unavailable. */ }
+    if (event === 'notification') {
+      if (!muted && payload?.type !== 'message') playNotificationSound()
+      if (location.pathname !== '/notifications') {
+        setUnreadNotifications(prev => prev + 1)
+      }
+      return
+    }
+    if (event === 'message' && String(payload?.from) !== String(userId) && !muted) playNotificationSound()
+  }, [userId, location.pathname])
+
+  // Keep presence active while the user is signed in, not only on /chat.
+  useChatSocket(token, onSocketEvent)
 
   if (!user || !token) {
     return <Navigate to="/login" replace />
@@ -96,7 +169,16 @@ function MainLayout() {
             <SideLink key={link.to} to={link.to} label={link.label}>
               {(isActive) => {
                 const Icon = isActive ? link.activeIcon : link.icon
-                return <Icon aria-hidden="true" />
+                return (
+                  <span className="relative inline-flex">
+                    <Icon aria-hidden="true" />
+                    {link.to === '/notifications' && unreadNotifications > 0 && (
+                      <span className="badge badge-primary badge-xs absolute -top-1 -right-2 px-1 text-[10px]">
+                        {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                      </span>
+                    )}
+                  </span>
+                )
               }}
             </SideLink>
           ))}
@@ -120,13 +202,7 @@ function MainLayout() {
           <Link to="/" aria-label="Bosh sahifa">
             <Logo />
           </Link>
-          <NavLink
-            to="/profile"
-            aria-label="Profil"
-            className={({ isActive }) =>
-              `rounded-full ring-2 ring-offset-2 ring-offset-base-100 ${isActive ? 'ring-primary' : 'ring-transparent'}`
-            }
-          >
+          <NavLink to="/profile" aria-label="Profil" className={({ isActive }) => `rounded-full ring-2 ring-offset-2 ring-offset-base-100 ${isActive ? 'ring-primary' : 'ring-transparent'}`}>
             <Avatar user={user} size="sm" />
           </NavLink>
         </div>
@@ -134,7 +210,7 @@ function MainLayout() {
 
       {/* md:pl-20: room for the side menu; pb-28: room for the bottom dock on phones */}
       <div className="md:pl-20">
-        <main className="mx-auto max-w-5xl px-4 pt-6 pb-28 sm:px-6 md:pt-10 md:pb-12">
+        <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 md:pt-10 md:pb-12">
           <Outlet />
         </main>
       </div>
