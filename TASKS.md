@@ -119,3 +119,47 @@ Front:
 3. Faqat o'z fayllaringizni o'zgartiring. Umumiy fayllarda (`src/index.js`, `App.jsx`, `userModel.js`, `userRoutes.js`) faqat o'zingizga kerakli qatorlarni qo'shing.
 4. Commit nomi nima qilinganini aytsin (`ASD` emas): `feat(reels): add reel model and routes`.
 5. Tayyor bo'lgach push qiling va Pull Request oching.
+
+## Tekshiruv natijasi (2026-12-12)
+
+Push qilingan ishlar ikkala repo'da `main` ga qo'shildi va birga ishga tushirib tekshirildi: post, story, like, izoh, qidiruv, chat, bildirishnoma va reels API ishlayapti.
+
+**Hamma uchun, ishni davom ettirishdan oldin:** ikkala repo'da `git checkout main && git pull`, keyin `npm install` (yangi paketlar qo'shildi: backend'da `socket.io` va `multer`, front'da `socket.io-client`). Yangi ishni `main` dan ochilgan yangi branch'da qiling.
+
+### Abdujamil
+
+- [ ] "Yaratish" oynasiga (`CreateModal.jsx`) **Reel** tanlovini qo'shing: video havolasi yoki mp4 fayl + caption, joylashdan oldin video ko'rinishi. Backend tayyor: Mirolimning `POST /reels` (`video` havola yoki `multipart/form-data` dagi `video` fayli). Endpoint'ni qayta yozmang, shunisidan foydalaning.
+- [ ] Javlonning `createNotification` funksiyasi endi `main` da (`src/utils/createNotification.js`). Postga like bosilganda (`toggleLike`, faqat like qo'yilganda, olib tashlanganda emas) va izoh yozilganda uni chaqiring: `createNotification(post.user, req.user.id, "like", post._id)` / `"comment"`. O'z postiga bosganda bildirishnoma yaratilmasin.
+- [ ] Git: commit nomi `ASD` bo'lmasin, branch nomi `<ism>-<sahifa>` (`abdujamil-home`).
+
+### Javlon
+
+Chat va bildirishnomalar `main` ga qo'shildi, lekin branch'ingiz to'g'ridan-to'g'ri qo'shib bo'lmaydigan holda edi, shuning uchun moslab olindi:
+
+- Umumiy fayllarni (`userController.js`, `userRoutes.js`, `userModel.js`) qayta yozgansiz va o'zingizning `src/middlware/authMiddle.js` ni qo'shgansiz, token ichini `{ id }` dan `{ userId }` ga o'zgartirgansiz. Shu holida qo'shilsa boshqalarning hamma route'lari `401` qaytarardi. Bular olib tashlandi: chat `main` dagi `authMiddleware` ga ulandi, `userModel` ga faqat `lastSeen` va `blockedUsers` qo'shildi. Testlaringiz o'sha middleware'ga bog'liq edi, ular ham olinmadi.
+
+Qiladigan ishlar:
+- [ ] `blockedUsers` hozir `/users` va `/users/search` javobida chiqib ketyapti: kim kimni bloklagani boshqalarga ko'rinmasligi kerak. Javobdan olib tashlang (faqat `userModel` ga o'zingizga kerakli qatorlarni qo'shib).
+- [ ] `index.html` dagi `data-theme="dark"` butun ilovani qorong'i qilib qo'ydi. Bu sizning vazifangiz emas: olib tashlang.
+- [ ] Testlar kerak bo'lsa, `main` dagi `authMiddleware` va `{ id }` token bilan qayta yozing.
+- [ ] `TASKS.md` ga "Bajarildi" belgisini o'zingiz qo'ymang, uni mentor qo'yadi.
+- [ ] `Profile.jsx` Siddiqning fayli. Unga qo'shgan o'zgarishingizni Siddiq bilan kelishib oling: profil endi `GET /users/profile/:username` dan olinadi, barcha userlarni yuklab izlab o'tirilmaydi.
+
+### Mirolim
+
+- [ ] Ikkala repo'da ham `main` ga to'g'ridan-to'g'ri `asd` nomli commit bilan push qilgansiz. Bundan keyin faqat o'z branch'ingizda (`mirolim-reels`) ishlang, Pull Request oching. Commit nomi nima qilinganini aytsin.
+- [ ] `.env.example` dagi `MONGO_URI` ni lokal bazaga o'zgartirgansiz, u Atlas ko'rinishiga qaytarildi. Hamma bitta `nf82-instagram` bazasida ishlaydi.
+- [ ] Reelga like bosilganda (faqat like qo'yilganda) Javlonning `createNotification(reel.user, req.user.id, "like", reel._id)` ini chaqiring.
+- [ ] `reelModel` ni kech chiqardingiz, shuning uchun Abdujamil reel yaratishni qila olmadi. Endi `POST /reels` sizda tayyor: Abdujamilga qanday so'rov yuborish kerakligini (maydonlar, fayl yoki havola) aytib bering.
+
+### Umarali
+
+- [x] Search to'liq bajarildi, kamchilik topilmadi.
+- [ ] Natijani bosganda `/profile/:username` ga o'tadi, u Siddiqning sahifasi tayyor bo'lgach ishlaydi. Siddiq tayyorlagach birga tekshirib ko'ring.
+
+### Siddiq
+
+- [ ] 2-bosqich bo'yicha hech narsa push qilinmagan: yuqoridagi "Siddiq: Profile" vazifasi to'liq qoldi.
+- [ ] Eski `siddiq` branch'idagi `postModel` endi kerak emas (Abdujamilniki `main` da). `main` dan yangi `siddiq-profile` branch oching.
+- [ ] `/profile/:username` route'i `App.jsx` da allaqachon bor (Javlon qo'shgan), `Profile.jsx` da hozir Javlonning vaqtinchalik kodi turibdi: uni o'zingizning API'ngiz bilan almashtiring.
+- [ ] Follow bosilganda Javlonning `createNotification(userId, req.user.id, "follow")` ini chaqiring.
