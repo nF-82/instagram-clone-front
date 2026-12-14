@@ -139,6 +139,9 @@ function Chat() {
   const [deleteConversationTarget, setDeleteConversationTarget] = useState(null)
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [newChatSearch, setNewChatSearch] = useState('')
+  const [newChatPeople, setNewChatPeople] = useState([])
+  const [newChatLoading, setNewChatLoading] = useState(false)
+  const [newChatError, setNewChatError] = useState('')
   const [previewMedia, setPreviewMedia] = useState(null)
   const [replyTo, setReplyTo] = useState(null)
   const [contextMenu, setContextMenu] = useState(null)
@@ -192,6 +195,27 @@ function Chat() {
     if (!res.ok) throw new Error(data.message || 'Xatolik yuz berdi')
     return data
   }, [dispatch, token])
+
+  useEffect(() => {
+    if (!newChatOpen) return
+    const controller = new AbortController()
+    setNewChatLoading(true)
+    setNewChatError('')
+    const timer = setTimeout(async () => {
+      try {
+        const query = newChatSearch.trim().replace(/^@/, '').trim()
+        const data = await request(query ? `/users/search?q=${encodeURIComponent(query)}` : '/users', { signal: controller.signal })
+        if (!controller.signal.aborted) {
+          setNewChatPeople(data.users.filter(person => String(person._id) !== String(user._id)))
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) setNewChatError(error.message || "Foydalanuvchilarni yuklab bo'lmadi")
+      } finally {
+        if (!controller.signal.aborted) setNewChatLoading(false)
+      }
+    }, 300)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [newChatOpen, newChatSearch, request, user._id])
 
   const refreshList = useCallback(async () => {
     try {
@@ -525,7 +549,7 @@ function Chat() {
   const chatMedia = useMemo(() => messages.filter(m => !m.deleted && (m.kind === 'image' || m.kind === 'video' || m.kind === 'gif') && m.mediaUrl), [messages])
   const isOnline = person => onlineUsers.has(String(person._id))
   const visibleMessages = useMemo(() => search.trim() ? messages.filter(message => message.text?.toLowerCase().includes(search.trim().toLowerCase())) : messages, [messages, search])
-  const availablePeople = useMemo(() => _users.filter(person => `${person.fullName} ${person.username}`.toLowerCase().includes(newChatSearch.trim().toLowerCase())), [_users, newChatSearch])
+  const availablePeople = newChatPeople
 
   useEffect(() => {
     const container = messagesListRef.current
@@ -550,7 +574,7 @@ function Chat() {
       <div className="grid h-[calc(100dvh-8.5rem)] min-h-[32rem] max-h-[56rem] min-w-0 overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm sm:min-h-[36rem] md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <aside className={`${selected ? 'hidden md:block' : 'block'} min-w-0 overflow-y-auto border-b border-base-300 p-3 md:border-b-0 md:border-r md:p-4`}>
           <div className="mb-3 flex items-center justify-between px-2"><h2 className="font-semibold">Suhbatlar</h2><button type="button" className="btn btn-ghost btn-sm btn-circle" aria-label="Yangi suhbat" title="Yangi suhbat" onClick={() => setNewChatOpen(true)}><PiPlus aria-hidden="true" /></button></div>
-          {loading ? <div className="skeleton h-16 w-full" /> : ordered.length === 0 ? <p className="text-base-content/60">Boshqa foydalanuvchilar yo'q.</p> : (
+          {loading ? <div className="skeleton h-16 w-full" /> : ordered.length === 0 ? <p className="text-base-content/60">Hali suhbatlar yo'q. + tugmasi orqali yangi suhbat boshlang.</p> : (
             <ul className="space-y-1">
               {ordered.map(person => (
                 <ConversationRow
@@ -646,7 +670,7 @@ function Chat() {
           <div className="modal-box max-w-sm">
             <h2 id="new-chat-title" className="text-lg font-semibold">Yangi suhbat</h2>
             <input type="search" name="new-chat-search" aria-label="Foydalanuvchini qidirish" autoComplete="off" className="input input-bordered my-3 w-full" placeholder="Ism yoki username…" value={newChatSearch} onChange={event => setNewChatSearch(event.target.value)} />
-            {availablePeople.length === 0 ? <p className="py-4 text-sm text-base-content/60">Foydalanuvchi topilmadi.</p> : <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">{availablePeople.map(person => <li key={person._id}><button type="button" className="flex w-full items-center gap-3 rounded-box p-2 text-left hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" onClick={() => { selectPerson(person); setNewChatOpen(false); setNewChatSearch('') }}><Avatar user={person} size="sm" /><span className="min-w-0"><span className="block truncate font-medium">{person.fullName}</span><span className="block truncate text-xs text-base-content/60">@{person.username}</span></span></button></li>)}</ul>}
+            {newChatLoading ? <p className="py-4 text-sm text-base-content/60" role="status">Qidirilmoqda...</p> : newChatError ? <p className="py-4 text-sm text-error" role="alert">{newChatError}</p> : availablePeople.length === 0 ? <p className="py-4 text-sm text-base-content/60">Foydalanuvchi topilmadi.</p> : <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">{availablePeople.map(person => <li key={person._id}><button type="button" className="flex w-full items-center gap-3 rounded-box p-2 text-left hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" onClick={() => { selectPerson(person); setNewChatOpen(false); setNewChatSearch('') }}><Avatar user={person} size="sm" /><span className="min-w-0"><span className="block truncate font-medium">{person.fullName}</span><span className="block truncate text-xs text-base-content/60">@{person.username}</span></span></button></li>)}</ul>}
             <div className="modal-action"><button type="button" className="btn" onClick={() => { setNewChatOpen(false); setNewChatSearch('') }}>Yopish</button></div>
           </div>
         </dialog>
