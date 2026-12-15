@@ -1,3 +1,5 @@
+import { toast } from 'react-toastify'
+import { labels, destination } from '../notificationLinks'
 import {
   PiBell,
   PiBellFill,
@@ -13,7 +15,7 @@ import {
 import { useCallback } from 'react'
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { API_URL } from '../config'
 import Avatar from './Avatar'
 import Logo from './Logo'
@@ -114,14 +116,13 @@ function MainLayout() {
   const { user, token } = useSelector((state) => state.user)
   const userId = user?._id
   const location = useLocation()
-  const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const navigate = useNavigate()
+  const [count, setUnreadNotifications] = useState(0)
+  const unreadNotifications = location.pathname === '/notifications' ? 0 : count
 
   useEffect(() => {
     if (!token) return
-    if (location.pathname === '/notifications') {
-      setUnreadNotifications(0)
-      return
-    }
+    if (location.pathname === '/notifications') return
     fetch(`${API_URL}/notifications`, { headers: { Authorization: `Bearer ${token}` } })
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
@@ -139,15 +140,39 @@ function MainLayout() {
       const from = payload?.from?._id || payload?.from
       muted = ids.includes(String(from))
     } catch { /* Muting is optional when local storage is unavailable. */ }
+    if (event === 'message' && payload?.from && String(payload.from) !== String(userId)) {
+      if (muted) return
+      playNotificationSound()
+      const sender = { _id: payload.from, ...payload.sender, fullName: payload.sender?.fullName || 'Yangi xabar' }
+      const media = { image: 'Rasm', gif: 'GIF', video: 'Video', audio: 'Audio' }[payload.kind]
+      const preview = [media, payload.text].filter(Boolean).join(' · ') || 'Yangi xabar'
+      const target = destination({ type: 'message', from: sender, targetId: payload._id })
+      toast(
+        <button type="button" className="flex min-w-0 w-full items-center gap-3 text-left" onClick={() => navigate(target)}>
+          <Avatar user={sender} size="sm" />
+          <span className="min-w-0 flex-1">
+            <strong className="block truncate">{sender.fullName || 'Yangi xabar'} {sender.username && `@${sender.username}`}</strong>
+            <span className="line-clamp-3 whitespace-pre-wrap break-words">{preview}</span>
+          </span>
+        </button>,
+        { toastId: `message-${payload._id}`, autoClose: 5000 }
+      )
+      return
+    }
     if (event === 'notification') {
       if (!muted && payload?.type !== 'message') playNotificationSound()
       if (location.pathname !== '/notifications') {
         setUnreadNotifications(prev => prev + 1)
+        if (!muted && payload && payload.type !== 'message') {
+          toast(<button type="button" className="flex items-center gap-3 text-left" onClick={() => navigate(destination(payload))}>
+            {payload.from && <Avatar user={payload.from} size="sm" />}
+            <span><strong>@{payload.from?.username || 'user'}</strong> {labels[payload.type]}</span>
+          </button>, { toastId: payload._id, autoClose: 4500 })
+        }
       }
       return
     }
-    if (event === 'message' && String(payload?.from) !== String(userId) && !muted) playNotificationSound()
-  }, [userId, location.pathname])
+  }, [userId, location.pathname, navigate])
 
   // Keep presence active while the user is signed in, not only on /chat.
   useChatSocket(token, onSocketEvent)
