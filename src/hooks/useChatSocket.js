@@ -12,11 +12,15 @@ export default function useChatSocket(token, onRefresh, onTyping) {
   useEffect(() => { callback.current = onRefresh }, [onRefresh])
   useEffect(() => { typingCallback.current = onTyping }, [onTyping])
   useEffect(() => {
-    if (!token || !API_URL) return
-    const socket = io(API_URL, { transports: ['websocket'], auth: { token } })
+    if (!token) return
+    const socket = io(API_URL || undefined, { transports: ['websocket'], auth: { token } })
     socketRef.current = socket
     socket.on('connect', () => { setConnected(true); callback.current?.('connect') })
-    socket.on('disconnect', () => { setConnected(false); setOnlineUsers(new Set()) })
+    socket.on('chat:ready', capabilities => {
+      socket.canSendText = true
+      socket.multipart = capabilities?.multipart === true
+    })
+    socket.on('disconnect', () => { socket.canSendText = false; setConnected(false); setOnlineUsers(new Set()) })
     socket.on('message:new', message => callback.current?.('message', message))
     socket.on('message:updated', message => callback.current?.('message:updated', message))
     socket.on('messages:read', payload => callback.current?.('messages:read', payload))
@@ -41,5 +45,16 @@ export default function useChatSocket(token, onRefresh, onTyping) {
   const sendTyping = useCallback((to, isTyping) => {
     socketRef.current?.emit('typing', { to, isTyping })
   }, [])
-  return { connected, onlineUsers, lastSeenByUser, sendTyping }
+  const sendText = useCallback((to, body) => {
+    const socket = socketRef.current
+    if (!socket?.connected || !socket.canSendText) return null
+    // On a lost acknowledgement the HTTP retry uses the same clientId.
+    return new Promise(resolve => {
+      socket.timeout(4000).emit('message:send', { ...body, to }, (error, result) => {
+        resolve(error ? null : result)
+      })
+    })
+  }, [])
+  const supportsMultipart = useCallback(() => Boolean(socketRef.current?.multipart), [])
+  return { connected, onlineUsers, lastSeenByUser, sendTyping, sendText, supportsMultipart }
 }
