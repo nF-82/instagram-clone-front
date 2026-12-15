@@ -41,22 +41,23 @@ function playNotificationSound() {
     const context = new AudioContext()
     const now = context.currentTime
     const notes = [
-      { freq: 659.25, start: 0, duration: 0.11 },
-      { freq: 987.77, start: 0.07, duration: 0.18 },
+      { freq: 987.77, start: 0, duration: 0.14 },
+      { freq: 1174.66, start: 0.09, duration: 0.14 },
+      { freq: 1567.98, start: 0.18, duration: 0.28 },
     ]
     for (const { freq, start, duration } of notes) {
       const oscillator = context.createOscillator()
       const gain = context.createGain()
-      oscillator.type = 'sine'
+      oscillator.type = 'triangle'
       oscillator.frequency.setValueAtTime(freq, now + start)
       gain.gain.setValueAtTime(0.0001, now + start)
-      gain.gain.exponentialRampToValueAtTime(0.09, now + start + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.45, now + start + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0001, now + start + duration)
       oscillator.connect(gain).connect(context.destination)
       oscillator.start(now + start)
       oscillator.stop(now + start + duration)
     }
-    setTimeout(() => context.close().catch(() => {}), 500)
+    setTimeout(() => context.close().catch(() => {}), 650)
   } catch { /* Audio is optional and may be blocked by the browser. */ }
 }
 
