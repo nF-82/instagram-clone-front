@@ -141,7 +141,7 @@ function MainLayout() {
       muted = ids.includes(String(from))
     } catch { /* Muting is optional when local storage is unavailable. */ }
     if (event === 'message' && payload?.from && String(payload.from) !== String(userId)) {
-      if (muted) return
+      if (muted || location.pathname.startsWith('/chat')) return
       playNotificationSound()
       const sender = { _id: payload.from, ...payload.sender, fullName: payload.sender?.fullName || 'Yangi xabar' }
       const media = { image: 'Rasm', gif: 'GIF', video: 'Video', audio: 'Audio' }[payload.kind]
@@ -151,11 +151,19 @@ function MainLayout() {
         <button type="button" className="flex min-w-0 w-full items-center gap-3 text-left" onClick={() => navigate(target)}>
           <Avatar user={sender} size="sm" />
           <span className="min-w-0 flex-1">
-            <strong className="block truncate">{sender.fullName || 'Yangi xabar'} {sender.username && `@${sender.username}`}</strong>
-            <span className="line-clamp-3 whitespace-pre-wrap break-words">{preview}</span>
+            <span className="flex items-center gap-1.5 truncate">
+              <strong className="truncate text-sm font-semibold text-white">{sender.fullName || 'Yangi xabar'}</strong>
+              {sender.username && <span className="truncate text-xs font-medium text-fuchsia-300">@{sender.username}</span>}
+            </span>
+            <span className="mt-0.5 line-clamp-2 whitespace-pre-wrap break-words text-xs text-slate-200">{preview}</span>
           </span>
         </button>,
-        { toastId: `message-${payload._id}`, autoClose: 5000 }
+        {
+          toastId: `message-${payload._id}`,
+          autoClose: 5000,
+          className: '!rounded-2xl !bg-slate-900 !text-white !border !border-slate-700/80 !shadow-2xl !p-3',
+          progressClassName: '!bg-gradient-to-r !from-fuchsia-500 !via-pink-500 !to-amber-400',
+        }
       )
       return
     }
@@ -166,8 +174,13 @@ function MainLayout() {
         if (!muted && payload && payload.type !== 'message') {
           toast(<button type="button" className="flex items-center gap-3 text-left" onClick={() => navigate(destination(payload))}>
             {payload.from && <Avatar user={payload.from} size="sm" />}
-            <span><strong>@{payload.from?.username || 'user'}</strong> {labels[payload.type]}</span>
-          </button>, { toastId: payload._id, autoClose: 4500 })
+            <span className="text-xs text-slate-200"><strong className="text-sm font-semibold text-fuchsia-300">@{payload.from?.username || 'user'}</strong> {labels[payload.type]}</span>
+          </button>, {
+            toastId: payload._id,
+            autoClose: 4500,
+            className: '!rounded-2xl !bg-slate-900 !text-white !border !border-slate-700/80 !shadow-2xl !p-3',
+            progressClassName: '!bg-gradient-to-r !from-fuchsia-500 !via-pink-500 !to-amber-400',
+          })
         }
       }
       return
