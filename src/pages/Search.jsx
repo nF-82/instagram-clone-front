@@ -65,7 +65,7 @@ function UserRow({ user, onClick }) {
 }
 
 function Search() {
-  const { token } = useSelector((state) => state.user)
+  const { token, user } = useSelector((state) => state.user)
   const dispatch = useDispatch()
 
   const [query, setQuery] = useState('')
@@ -77,6 +77,17 @@ function Search() {
   const [history, setHistory] = useState(readHistory)
 
   const trimmed = query.trim()
+
+  // o'z profilim qidiruv natijalarida ham, oxirgi qidiruvlarda ham
+  // ko'rinishi shart emas. Backend ham chetlab o'tadi, bu yerda esa
+  // himoya qatlami: id yoki username orqali o'zimizni tashlaymiz.
+  const isMe = (item) =>
+    !!user &&
+    (String(item._id) === String(user._id) ||
+      (!!item.username && item.username.toLowerCase() === String(user.username || '').toLowerCase()))
+
+  const visibleResults = results.filter((item) => !isMe(item))
+  const visibleHistory = history.filter((item) => !isMe(item))
 
   // wait 400 ms after the last key press: typing "umar" sends one request,
   // not four. The previous request is cancelled when the query changes again.
@@ -197,7 +208,7 @@ function Search() {
               </div>
             )}
 
-            {!loading && !error && results.length === 0 && (
+            {!loading && !error && visibleResults.length === 0 && (
               <div className="flex flex-col items-start gap-3 rounded-box bg-base-200 p-8 sm:items-center sm:p-12 sm:text-center">
                 <PiUsersThree className="text-4xl text-base-content/60" aria-hidden="true" />
                 <p className="font-medium">Hech kim topilmadi</p>
@@ -207,18 +218,18 @@ function Search() {
               </div>
             )}
 
-            {!loading && !error && results.length > 0 && (
+            {!loading && !error && visibleResults.length > 0 && (
               <>
-                <p className="mb-2 text-sm text-base-content/60">{results.length} ta natija</p>
+                <p className="mb-2 text-sm text-base-content/60">{visibleResults.length} ta natija</p>
                 <ul className="flex flex-col gap-1">
-                  {results.map((user) => (
-                    <UserRow key={user._id} user={user} onClick={() => remember(user)} />
+                  {visibleResults.map((person) => (
+                    <UserRow key={person._id} user={person} onClick={() => remember(person)} />
                   ))}
                 </ul>
               </>
             )}
           </>
-        ) : history.length > 0 ? (
+        ) : visibleHistory.length > 0 ? (
           <>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-sm font-medium text-base-content/60">
@@ -231,8 +242,8 @@ function Search() {
               </button>
             </div>
             <ul className="flex flex-col gap-1">
-              {history.map((user) => (
-                <UserRow key={user._id} user={user} onClick={() => remember(user)} />
+              {visibleHistory.map((person) => (
+                <UserRow key={person._id} user={person} onClick={() => remember(person)} />
               ))}
             </ul>
           </>
