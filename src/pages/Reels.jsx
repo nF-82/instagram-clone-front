@@ -1,3 +1,6 @@
+import ReelPlayer, {ShareReel} from './ReelPlayer'
+import { Link } from 'react-router-dom'
+import {PiBookmarkSimple,PiBookmarkSimpleFill,PiRepeat,PiEyeSlash,PiEye} from 'react-icons/pi'
 import { useEffect, useRef, useState } from 'react'
 import {
   PiArrowClockwise,
@@ -16,8 +19,6 @@ import Avatar from '../components/Avatar'
 import { API_URL } from '../config'
 import { logout } from '../redux/userSlice'
 
-const MAX_VIDEO_SIZE = 50 * 1024 * 1024
-
 function isMp4Url(value) {
   try {
     const url = new URL(value)
@@ -25,12 +26,6 @@ function isMp4Url(value) {
   } catch {
     return false
   }
-}
-
-function resolveVideoUrl(video) {
-  return video.startsWith('/uploads/') || video.startsWith('/demo-reels/')
-    ? `${API_URL}${video}`
-    : video
 }
 
 function Reels() {
@@ -49,28 +44,54 @@ function Reels() {
   const [commentSending, setCommentSending] = useState(false)
   const [pendingLike, setPendingLike] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
-  const [createMode, setCreateMode] = useState('url')
   const [videoUrl, setVideoUrl] = useState('')
   const [caption, setCaption] = useState('')
-  const [videoFile, setVideoFile] = useState(null)
-  const [filePreviewUrl, setFilePreviewUrl] = useState('')
   const [createError, setCreateError] = useState('')
   const [creating, setCreating] = useState(false)
-  const commentsRequest = useRef(0)
-  const fileInputRef = useRef(null)
-  const feedRef = useRef(null)
-  const filePreviewRef = useRef('')
+  const [effect,setEffect]=useState('none')
+  const [overlay,setOverlay]=useState('')
+  const draftKey='reel-draft-'+user?._id
+  const [file,setFile] = useState(null)
+  const [preview,setPreview] = useState('')
+  const [tab,setTab] = useState('Reels')
+  const [share,setShare] = useState('')
+  const [search,setSearch] = useState('')
+  const tabs = ['Reels','Obunalar','Do‘stlar','Saqlangan','Repostlar','Meniki','Yashirin']
+  const visible = reels.filter(r => {
+    if (tab === 'Yashirin') return r.hidden
+    if (r.hidden || ![true,r.following,r.friends,r.saved,r.reposted,r.user?._id === user?._id][tabs.indexOf(tab)]) return false
+    return [r.caption,r.user?.username].join(' ').toLowerCase().includes(search.trim().toLowerCase())
+  })
+  const feedKey = visible.map(r=>r._id).join(',')
+  useEffect(()=>{
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    setPreview(url)
+    return ()=>URL.revokeObjectURL(url)
+  },[file])
 
-  const setSelectedVideoFile = (file) => {
-    if (filePreviewRef.current) URL.revokeObjectURL(filePreviewRef.current)
-    filePreviewRef.current = file ? URL.createObjectURL(file) : ''
-    setVideoFile(file)
-    setFilePreviewUrl(filePreviewRef.current)
+  async function activity(reel,action) {
+    const enabled = !reel[action]
+    try {
+      const res = await fetch(API_URL+'/reels/'+reel._id+'/activity',{
+        method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({action,enabled})
+      })
+      if(res.status===401) return handleUnauthorized()
+      if(!res.ok) throw Error()
+      setReels(list=>list.map(r=>{
+        if(action==='following' && r.user?._id===reel.user?._id) return {...r,following:enabled}
+        if(r._id!==reel._id || r[action]===enabled) return r
+        return {...r,[action]:enabled,views:(r.views||0)+(action==='viewed'?1:0),
+          repostCount:(r.repostCount||0)+(action==='reposted'?(enabled?1:-1):0)}
+      }))
+    } catch {toast.error('Saqlanmadi')}
   }
+  const commentsRequest = useRef(0)
+  const feedRef = useRef(null)
 
   useEffect(() => () => {
     commentsRequest.current += 1
-    if (filePreviewRef.current) URL.revokeObjectURL(filePreviewRef.current)
   }, [])
 
   useEffect(() => {
@@ -92,7 +113,10 @@ function Reels() {
         if (!response.ok) {
           throw new Error(data.message || "Reellarni yuklab bo'lmadi")
         }
-        if (active) setReels(data.reels)
+        if (active) {
+          const id = new URLSearchParams(location.search).get('reel')
+          setReels(data.reels.sort((a,b)=>Number(b._id===id)-Number(a._id===id)))
+        }
       } catch (loadError) {
         if (active) setError(loadError.message || "Server bilan bog'lanib bo'lmadi")
       } finally {
@@ -108,7 +132,7 @@ function Reels() {
 
   useEffect(() => {
     const feed = feedRef.current
-    if (!feed || createOpen) return
+    if (!feed || createOpen || share) return
     const videos = Array.from(feed.querySelectorAll('article video'))
     let visibleVideo = null
     const updatePlayback = () => {
@@ -135,7 +159,7 @@ function Reels() {
       document.removeEventListener('visibilitychange', updatePlayback)
       videos.forEach((video) => video.pause())
     }
-  }, [loading, reels.length, createOpen])
+  }, [loading, feedKey, createOpen, share])
 
   const handleUnauthorized = () => {
     toast.error('Sessiya tugadi, qaytadan kiring')
@@ -252,29 +276,9 @@ function Reels() {
   const closeCreateForm = () => {
     if (creating) return
     setCreateOpen(false)
-    setCreateMode('url')
-    setVideoUrl('')
+    setFile(null); setVideoUrl('')
     setCaption('')
     setCreateError('')
-    setSelectedVideoFile(null)
-  }
-
-  const handleVideoFileChange = (event) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-
-    if (!file.name.toLowerCase().endsWith('.mp4') || (file.type && file.type !== 'video/mp4')) {
-      setCreateError('Faqat MP4 formatidagi videoni tanlang')
-      return
-    }
-    if (file.size > MAX_VIDEO_SIZE) {
-      setCreateError('Video hajmi 50 MB dan oshmasligi kerak')
-      return
-    }
-
-    setCreateError('')
-    setSelectedVideoFile(file)
   }
 
   const publishReel = async (event) => {
@@ -282,40 +286,38 @@ function Reels() {
     if (creating) return
     setCreateError('')
 
-    if (createMode === 'file' && !videoFile) {
-      setCreateError('MP4 video faylini tanlang')
-      return
-    }
-    if (createMode === 'url' && !isMp4Url(videoUrl.trim())) {
+    if (!file && !isMp4Url(videoUrl.trim())) {
       setCreateError('MP4 video havolasini kiriting')
       return
     }
 
+    if(file && file.size>50*1024*1024) return setCreateError('Maksimum 50 MB')
     setCreating(true)
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      let body
-      if (createMode === 'file') {
-        body = new FormData()
-        body.append('video', videoFile)
-        body.append('caption', caption.trim())
-      } else {
-        headers['Content-Type'] = 'application/json'
-        body = JSON.stringify({ video: videoUrl.trim(), caption: caption.trim() })
+      const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+      if(file) {
+        headers['Content-Type']=file.type==='video/webm'?'video/webm':'video/mp4'
+        headers['X-Effect']=effect
+        headers['X-Overlay']=encodeURIComponent(overlay)
+        headers['X-Caption']=encodeURIComponent(caption.trim())
       }
+      const body = file || JSON.stringify({ effect, overlay, video: videoUrl.trim(), caption: caption.trim() })
 
-      const response = await fetch(`${API_URL}/reels`, { method: 'POST', headers, body })
+      const response = await fetch(`${API_URL}/reels` + (file?'/upload':''), { method: 'POST', headers, body })
       const data = await response.json()
       if (response.status === 401) return handleUnauthorized()
       if (!response.ok) throw new Error(data.message || "Reel joylanmadi")
 
+      try {localStorage.removeItem(draftKey)} catch { /* storage unavailable */ }
+      setEffect('none')
+      setOverlay('')
+      setTab('Reels')
+      setSearch('')
       setReels((current) => [data.reel, ...current])
       requestAnimationFrame(() => feedRef.current?.scrollTo({ top: 0, behavior: 'smooth' }))
       setCreateOpen(false)
-      setCreateMode('url')
-      setVideoUrl('')
+      setFile(null); setVideoUrl('')
       setCaption('')
-      setSelectedVideoFile(null)
     } catch (publishError) {
       setCreateError(publishError.message || "Reel joylanmadi")
     } finally {
@@ -327,11 +329,24 @@ function Reels() {
     <div className="mx-auto max-w-4xl">
       <header className="mb-5 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Reels</h1>
-        <button className="btn btn-primary btn-sm sm:btn-md" disabled={loading} onClick={() => { setCreateError(''); setCreateOpen(true) }}>
+        <button className="btn btn-primary btn-sm sm:btn-md" disabled={loading} onClick={() => { setCreateError('')
+          try {
+            const draft=JSON.parse(localStorage.getItem(draftKey)||'{}')
+            setCaption(draft.caption||'')
+            setVideoUrl(draft.videoUrl||'')
+            setOverlay(draft.overlay||'')
+            setEffect(draft.effect||'none')
+          } catch {setCreateError('Qoralama ochilmadi')}
+          setCreateOpen(true) }}>
           Video qo‘shish
         </button>
       </header>
 
+      <div className="mb-3 flex items-center gap-2 overflow-x-auto">
+        {tabs.map(t=><button key={t} className={'btn btn-sm rounded-full '+(tab===t?'btn-neutral':'btn-ghost')} onClick={()=>{setTab(t);feedRef.current?.scrollTo(0,0)}}>{t}</button>)}
+        <input className="input input-sm min-w-32" placeholder="#teg, @profil" value={search} onChange={e=>setSearch(e.target.value.replace(/^@/,''))}/>
+      </div>
+      {share && <ShareReel id={share} token={token} close={()=>setShare('')}/>}
       {loading && (
         <div className="mx-auto flex h-[calc(100dvh-15rem)] min-h-96 max-w-3xl items-center justify-center" aria-label="Yuklanmoqda">
           <div className="flex w-full max-w-sm animate-pulse flex-col gap-4">
@@ -350,17 +365,17 @@ function Reels() {
         </div>
       )}
 
-      {!loading && !error && reels.length === 0 && (
+      {!loading && !error && visible.length === 0 && (
         <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 text-center">
           <h2 className="text-2xl font-semibold">Reellar hozircha yo'q</h2>
           <p className="text-base-content/65">Yangi videolar paydo bo'lganda shu yerda ko'rasiz.</p>
         </div>
       )}
 
-      {!loading && !error && reels.length > 0 && (
-        <div className="mx-auto flex h-[calc(100dvh-15rem)] min-h-96 items-center justify-center gap-5 md:h-[calc(100dvh-8rem)]">
+      {!loading && !error && visible.length > 0 && (
+        <div className="mx-auto flex h-[calc(100dvh-15rem)] min-h-96 items-center justify-center gap-5 md:h-[calc(100dvh-11rem)]">
           <div ref={feedRef} className="h-full min-h-0 w-full max-w-108 overflow-y-auto overscroll-contain snap-y snap-mandatory rounded-box bg-neutral scrollbar-none">
-        {reels.map((reel) => {
+        {visible.map((reel) => {
           const isOwner = reel.user?._id === user?._id
           const LikeIcon = reel.liked ? PiHeartFill : PiHeart
 
@@ -369,15 +384,7 @@ function Reels() {
               key={reel._id}
               className="relative h-full min-h-full snap-start snap-always overflow-hidden bg-neutral text-neutral-content"
             >
-              <video
-                src={resolveVideoUrl(reel.video)}
-                className="absolute inset-0 size-full object-contain"
-                loop
-                playsInline
-                muted={!soundOn}
-                preload="metadata"
-                aria-label={reel.caption || `${reel.user?.username || 'Foydalanuvchi'} reeli`}
-              />
+              <ReelPlayer reel={reel} soundOn={soundOn} onLike={()=>toggleLike(reel)} onView={()=>activity(reel,'viewed')}/>
               <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-black/20" />
 
               <button
@@ -388,7 +395,7 @@ function Reels() {
                 {soundOn ? <PiSpeakerHigh aria-hidden="true" /> : <PiSpeakerSlash aria-hidden="true" />}
               </button>
 
-              <div className="absolute right-3 bottom-24 z-10 flex flex-col items-center gap-5">
+              <div className="absolute right-3 bottom-7 z-10 flex max-h-[78%] flex-col items-center gap-3 overflow-y-auto text-3xl">
                 <button
                   className="flex flex-col items-center gap-1 text-white disabled:opacity-60"
                   aria-label={reel.liked ? 'Like bekor qilish' : 'Like qo\'yish'}
@@ -406,6 +413,10 @@ function Reels() {
                   <PiChatCircle className="text-3xl" aria-hidden="true" />
                   <span className="text-sm font-medium">{reel.commentsCount}</span>
                 </button>
+                <button aria-label="Repost" className={reel.reposted?'text-emerald-400':''} onClick={()=>activity(reel,'reposted')}><PiRepeat/><span className="block text-xs">{reel.repostCount||0}</span></button>
+                <button aria-label="Ulashish" onClick={()=>setShare(reel._id)}><PiPaperPlaneRight/></button>
+                <button aria-label="Saqlash" onClick={()=>activity(reel,'saved')}>{reel.saved?<PiBookmarkSimpleFill/>:<PiBookmarkSimple/>}</button>
+                <button aria-label="Yashirish yoki qaytarish" onClick={()=>activity(reel,'hidden')}>{reel.hidden?<PiEye/>:<PiEyeSlash/>}</button>
                 {isOwner && (
                   <button
                     className="btn btn-circle btn-sm btn-ghost text-white"
@@ -420,9 +431,11 @@ function Reels() {
               <div className="absolute right-16 bottom-5 left-5 z-10">
                 <div className="mb-3 flex items-center gap-3">
                   <Avatar user={reel.user || { username: '', fullName: '?', avatar: '' }} size="sm" />
-                  <span className="font-semibold">@{reel.user?.username || 'foydalanuvchi'}</span>
+                  <Link className="truncate font-semibold" to={'/profile/'+reel.user?.username}>@{reel.user?.username}</Link>
+                  {!isOwner && reel.user && <button className="rounded-lg border px-2 py-1 text-xs" onClick={()=>activity(reel,'following')}>{reel.following?'Obunadasiz':'Obuna'}</button>}
                 </div>
-                {reel.caption && <p className="line-clamp-3 text-sm">{reel.caption}</p>}
+                <p className="mb-1 text-xs">▶ {reel.views||0} · Original audio</p>
+                {reel.caption && <p onClick={e=>e.currentTarget.classList.toggle('line-clamp-3')} className="line-clamp-3 max-h-28 overflow-auto wrap-anywhere text-sm">{reel.caption}</p>}
               </div>
             </article>
           )
@@ -497,42 +510,32 @@ function Reels() {
             </div>
 
             <form className="flex flex-col gap-4" onSubmit={publishReel}>
-              <div role="tablist" className="tabs tabs-boxed w-fit">
-                <button type="button" role="tab" aria-selected={createMode === 'url'} className={`tab ${createMode === 'url' ? 'tab-active' : ''}`} onClick={() => { setCreateMode('url'); setCreateError('') }}>
-                  MP4 havolasi
-                </button>
-                <button type="button" role="tab" aria-selected={createMode === 'file'} className={`tab ${createMode === 'file' ? 'tab-active' : ''}`} onClick={() => { setCreateMode('file'); setCreateError('') }}>
-                  Выбрать видео с компьютера
-                </button>
+              <label>MP4 / WebM · 50 MB
+                <input className="file-input w-full" type="file" accept="video/mp4,video/webm" disabled={creating} onChange={e=>{setFile(e.target.files[0]||null);setVideoUrl('')}}/>
+              </label>
+              <label className="form-control gap-2">
+                <span className="label-text font-medium">To‘g‘ridan-to‘g‘ri MP4 havolasi</span>
+                <input className="input input-bordered w-full" type="url" placeholder="https://example.com/video.mp4" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} disabled={!!file} required={!file} />
+              </label>
+              {(file || isMp4Url(videoUrl.trim())) && <div className="relative">
+                <video style={{filter:effect}} className="max-h-72 w-full rounded-xl bg-black" src={file?preview:videoUrl.trim()} controls playsInline muted/>
+                <span className="absolute inset-x-10 top-[16%] text-center font-bold text-white wrap-anywhere drop-shadow-lg">{overlay}</span>
+              </div>}
+              <div className="flex gap-2">
+                <select aria-label="Filtr" className="select w-32" value={effect} onChange={e=>setEffect(e.target.value)}>
+                  <option value="none">Original</option><option value="grayscale(1)">Mono</option>
+                  <option value="sepia(.7)">Retro</option><option value="saturate(1.6)">Vivid</option>
+                  <option value="contrast(1.3)">Drama</option>
+                </select>
+                <input className="input flex-1" placeholder="Video ustiga matn" maxLength={100} value={overlay} onChange={e=>setOverlay(e.target.value)}/>
               </div>
-
-              {createMode === 'url' ? (
-                <>
-                  <label className="form-control gap-2">
-                    <span className="label-text font-medium">To‘g‘ridan-to‘g‘ri MP4 havolasi</span>
-                    <input className="input input-bordered w-full" type="url" placeholder="https://example.com/video.mp4" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} required />
-                  </label>
-                  {isMp4Url(videoUrl.trim()) && (
-                    <video className="max-h-72 w-full rounded-box bg-neutral object-contain" src={videoUrl.trim()} controls muted playsInline />
-                  )}
-                </>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  <label className="form-control gap-2">
-                    <span className="label-text font-medium">MP4 video (50 MB gacha)</span>
-                    <input ref={fileInputRef} className="file-input file-input-bordered w-full" type="file" accept="video/mp4,.mp4" onChange={handleVideoFileChange} />
-                  </label>
-                  {videoFile && (
-                    <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="min-w-0 truncate">{videoFile.name}</span>
-                      <button className="btn btn-ghost btn-xs shrink-0" type="button" onClick={() => fileInputRef.current?.click()}>
-                        Boshqa video tanlash
-                      </button>
-                    </div>
-                  )}
-                  {filePreviewUrl && <video className="max-h-72 w-full rounded-box bg-neutral object-contain" src={filePreviewUrl} controls muted playsInline />}
-                </div>
-              )}
+              <button className="btn btn-ghost btn-sm" type="button" disabled={creating} onClick={()=>{
+                try {
+                  localStorage.setItem(draftKey,JSON.stringify({caption,overlay,effect,videoUrl}))
+                  toast.success(file?'Qoralama saqlandi. Faylni qayta tanlang':'Qoralama saqlandi')
+                  closeCreateForm()
+                } catch {setCreateError('Saqlanmadi')}
+              }}>Qoralamani saqlash (faylsiz)</button>
 
               <label className="form-control gap-2">
                 <span className="label-text font-medium">Izoh</span>
@@ -543,7 +546,7 @@ function Reels() {
               {creating && <p className="text-sm text-base-content/70" role="status">Video yuklanmoqda...</p>}
               <div className="flex justify-end gap-2 pt-1">
                 <button className="btn btn-ghost" type="button" disabled={creating} onClick={closeCreateForm}>Bekor qilish</button>
-                <button className="btn btn-primary" type="submit" disabled={creating || (createMode === 'file' && !videoFile)}>
+                <button className="btn btn-primary" type="submit" disabled={creating}>
                   {creating && <span className="loading loading-spinner loading-sm" />}
                   {creating ? 'Yuklanmoqda...' : 'Joylash'}
                 </button>
